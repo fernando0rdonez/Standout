@@ -27,7 +27,7 @@ const honest = {
 /** The API's answer when the model suggests `drafts`, and the CV with all of them accepted. */
 async function tailor(...drafts: { before: string; after: string }[]) {
   const assessment = {
-    mustHaves: [{ text: "Native mobile experience", met: "no" }],
+    grades: [{ id: "m1", reason: "r", cvYears: null }],
     strengths: [],
     gaps: [],
     missingKeywords: [],

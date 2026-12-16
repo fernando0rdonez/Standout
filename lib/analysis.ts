@@ -1,15 +1,27 @@
 import "server-only";
 import { z } from "zod";
-import { analysisSchema, type Analysis, type Suggestion, type Verdict } from "@/lib/analysis-schema";
+import { analysisSchema, mustHaveSchema, type Analysis, type Suggestion, type Verdict } from "@/lib/analysis-schema";
 import { generateJson } from "@/lib/claude";
-import type { Job } from "@/lib/openings";
+import type { Job, MustHave } from "@/lib/openings";
 
 const MAX_SUGGESTIONS = 8;
 
-const assessmentSchema = analysisSchema.omit({
-  readinessScore: true,
-  verdict: true,
-  suggestions: true,
+// "reason" comes before the grade, so that the model decides it after thinking it through.
+const gradeSchema = z.union([
+  z.object({
+    id: z.string(),
+    reason: z.string(),
+    met: mustHaveSchema.shape.met,
+    evidence: z.string().optional(),
+  }),
+  z.object({ id: z.string(), reason: z.string(), cvYears: z.number().nullable() }),
+]);
+type Grade = z.infer<typeof gradeSchema>;
+
+const assessmentSchema = z.object({
+  grades: z.array(gradeSchema),
+  ...analysisSchema.pick({ strengths: true, gaps: true, missingKeywords: true, top3Actions: true })
+    .shape,
 });
 
 const rewritesSchema = z.object({
@@ -23,10 +35,14 @@ const RULES = `You compare a candidate's CV with a job opening.
 
 const ASSESSMENT_SYSTEM = `${RULES}
 
+The must-haves of the opening are fixed and listed in <must-haves>. Grade each one; never add, remove, merge or reword them.
+
 Return:
-- mustHaves: the opening's must-have requirements (years, responsibilities, qualifications, key skills), identified from both the description and the skill tags. Leave out nice-to-haves. For each, "met" is "yes", "partial" or "no" according to what the CV shows. Give "evidence" only when it is "yes" or "partial".
+- grades: exactly one per must-have, with its "id" and first a short "reason".
+  - For an item marked [years], give only "cvYears": the years of that experience which the CV states or its dated roles show, or null when it shows none. Never estimate from seniority or titles. Do not decide whether it is enough.
+  - For any other item, give "met". "yes": a passage of the CV shows the requirement itself. "partial": a passage shows only an adjacent skill, or a smaller scope. "no": anything else, including a skill that is only likely or implied. When a requirement names several things, "yes" needs all of them and "partial" some of them. Give "evidence" only when it is "yes" or "partial".
 - strengths: what the CV shows that matters for this opening, each with "evidence".
-- gaps: what the CV does not show, with a severity, and "mustHave" true when it concerns a must-have.
+- gaps: what the CV does not show, with a severity. When a gap concerns a must-have, give its id as "mustHaveId"; one gap covers one must-have at most.
 - missingKeywords: terms from the opening that the CV does not contain.
 - top3Actions: exactly 3 things the candidate should do first. Never tell them to claim something the CV does not show.
 
@@ -55,6 +71,21 @@ ${job.description}
 <cv>
 ${cvText}
 </cv>`;
+}
+
+/** A missing grade, or one of the wrong kind, counts as "no". */
+function gradeMustHave(
+  { id, text, kind, min }: MustHave,
+  grade: Grade | undefined,
+): Analysis["mustHaves"][number] {
+  if (kind === "years") {
+    const years = grade && "cvYears" in grade ? grade.cvYears : null;
+    const met = years === null ? "no" : years >= min! ? "yes" : years >= min! - 1 ? "partial" : "no";
+    return { id, text, met };
+  }
+  if (!grade || !("met" in grade)) return { id, text, met: "no" };
+  const { met, evidence } = grade;
+  return { id, text, met, ...(met !== "no" && evidence && { evidence }) };
 }
 
 export function scoreMustHaves(mustHaves: Analysis["mustHaves"]): number {
@@ -190,17 +221,42 @@ export function verifySuggestions(
 
 export async function analyze(job: Job, cvText: string): Promise<Analysis> {
   const request = { route: "/api/analyze", prompt: prompt(job, cvText) };
+  const list = job.mustHaves.map(
+    ({ id, text, kind }) => `${id}${kind ? " [years]" : ""}: ${text}`,
+  );
   // Two calls in parallel: one large call risks the function's time limit.
   const [assessment, rewrites] = await Promise.all([
-    generateJson({ ...request, system: ASSESSMENT_SYSTEM, schema: assessmentSchema }),
+    generateJson({
+      ...request,
+      // Today's date is what dated roles that run to the present are counted to.
+      prompt: `${request.prompt}
+
+<must-haves>
+${list.join("\n")}
+</must-haves>
+
+Today is ${new Date().toISOString().slice(0, 10)}.`,
+      system: ASSESSMENT_SYSTEM,
+      schema: assessmentSchema,
+      effort: "low",
+    }),
     generateJson({ ...request, system: REWRITES_SYSTEM, schema: rewritesSchema }),
   ]);
 
-  const readinessScore = scoreMustHaves(assessment.mustHaves);
+  const { grades, gaps, ...rest } = assessment;
+  const mustHaves = job.mustHaves.map((mustHave) =>
+    gradeMustHave(mustHave, grades.find((grade) => grade.id === mustHave.id)),
+  );
+  const ids = new Set(mustHaves.map(({ id }) => id));
+  const readinessScore = scoreMustHaves(mustHaves);
   return {
     readinessScore,
     verdict: verdictFor(readinessScore),
-    ...assessment,
+    mustHaves,
+    ...rest,
+    gaps: gaps.map(({ mustHaveId, ...gap }) =>
+      mustHaveId && ids.has(mustHaveId) ? { ...gap, mustHaveId } : gap,
+    ),
     suggestions: verifySuggestions(rewrites.suggestions, cvText, [
       ...job.skillsRequired,
       ...job.skillsNiceToHave,

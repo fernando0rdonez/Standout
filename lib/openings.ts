@@ -1,6 +1,15 @@
 import "server-only";
 import data from "@/data/jobs.json";
 
+export type MustHave = {
+  /** Unique within the opening. */
+  id: string;
+  text: string;
+  /** A years-of-experience requirement, graded in code against `min`. */
+  kind?: "years";
+  min?: number;
+};
+
 export type Job = {
   id: string;
   title: string;
@@ -11,11 +20,13 @@ export type Job = {
   acceptingApplications: boolean;
   /** The full posting, in markdown. */
   description: string;
+  /** Precomputed by scripts/extract-must-haves.ts. */
+  mustHaves: MustHave[];
 };
 
-export type JobSummary = Omit<Job, "description">;
+export type JobSummary = Omit<Job, "description" | "mustHaves">;
 
-const jobs: Job[] = data;
+const jobs = data as Job[];
 const openJobs = jobs.filter((job) => job.acceptingApplications);
 
 export function listOpenings(): JobSummary[] {
