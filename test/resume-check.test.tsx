@@ -20,8 +20,8 @@ const show = (data: Analysis = fixture as Analysis) => {
   return render(<ResumeCheck />);
 };
 const tailored = () => document.getElementById("tailored-cv")!.textContent;
-const click = (name: string, index = 0) =>
-  fireEvent.click(screen.getAllByRole("button", { name })[index]);
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const toggle = (index: number) => fireEvent.click(screen.getAllByRole("switch")[index]);
 
 afterEach(cleanup);
 
@@ -42,12 +42,12 @@ describe("ResumeCheck", () => {
 
   it("restores the previous text when an accepted suggestion is rejected", () => {
     show();
-    click("Accept", 0);
+    toggle(0);
     const previous = tailored();
-    click("Accept", 1);
+    toggle(1);
     expect(tailored()).toContain(fixture.suggestions[1].after);
     screen.getByText("Accepted 2 / 4");
-    click("Reject", 1);
+    toggle(1);
     expect(tailored()).toBe(previous);
     screen.getByText("Accepted 1 / 4");
   });
@@ -57,8 +57,8 @@ describe("ResumeCheck", () => {
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     const print = vi.spyOn(window, "print").mockImplementation(() => {});
     show();
-    click("Accept");
-    click("Copy");
+    toggle(0);
+    click("Copy tailored CV");
     expect(writeText).toHaveBeenCalledWith(tailored());
     await screen.findByText("Copied to clipboard.");
     click("Print");
