@@ -46,6 +46,19 @@ describe("pages", () => {
   });
 
   it.each([
+    { jobId: "job", cvText: "x".repeat(300), enabled: true },
+    { jobId: "job", cvText: "x".repeat(30_000), enabled: true },
+    { jobId: "job", cvText: "x".repeat(299), enabled: false },
+    { jobId: "job", cvText: "x".repeat(30_001), enabled: false },
+    { jobId: null, cvText: "x".repeat(300), enabled: false },
+  ])("enables Analyze only with an opening and a valid CV ($jobId, $enabled)", async ({ enabled, ...values }) => {
+    Object.assign(session, values);
+    const html = await check();
+    expect(/<button[^>]* disabled=""/.test(html)).toBe(!enabled);
+    expect(html).toContain("300 to 30,000");
+  });
+
+  it.each([
     { jobId: null, cvText: null },
     { jobId: "job", cvText: null },
     { jobId: null, cvText: "cv" },
