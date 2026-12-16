@@ -13,7 +13,8 @@ export function SegmentedControl<T extends string>({
 }: {
   label: string;
   options: Option<T>[];
-  value: T;
+  /** null: nothing is selected yet. */
+  value: T | null;
   onChange: (value: T) => void;
   /** Renders a tablist; give each option the id of the panel it `controls`. */
   tabs?: boolean;
@@ -35,7 +36,7 @@ export function SegmentedControl<T extends string>({
       onKeyDown={onKeyDown}
       className="inline-flex gap-0.5 rounded-xl bg-neutral-100 p-[3px]"
     >
-      {options.map((option) => {
+      {options.map((option, index) => {
         const selected = option.value === value;
         return (
           <button
@@ -45,7 +46,8 @@ export function SegmentedControl<T extends string>({
             aria-selected={tabs ? selected : undefined}
             aria-checked={tabs ? undefined : selected}
             aria-controls={option.controls}
-            tabIndex={selected ? 0 : -1}
+            // With nothing selected, the first option takes the Tab stop.
+            tabIndex={selected || (index === 0 && !options.some((o) => o.value === value)) ? 0 : -1}
             onClick={() => onChange(option.value)}
             className={`min-h-11 min-w-11 cursor-pointer rounded-[9px] px-4 text-sm font-medium transition-colors ${
               selected
