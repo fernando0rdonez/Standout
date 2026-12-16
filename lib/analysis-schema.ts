@@ -2,6 +2,7 @@
 import { z } from "zod";
 
 export const mustHaveSchema = z.object({
+  id: z.string(),
   text: z.string(),
   met: z.enum(["yes", "partial", "no"]),
   evidence: z.string().optional(),
@@ -12,8 +13,8 @@ export const strengthSchema = z.object({ text: z.string(), evidence: z.string() 
 export const gapSchema = z.object({
   text: z.string(),
   severity: z.enum(["high", "medium", "low"]),
-  /** Whether the gap is about one of the opening's must-haves. */
-  mustHave: z.boolean(),
+  /** The opening's must-have the gap is about, when it is one. */
+  mustHaveId: z.string().optional(),
 });
 
 export const verdictSchema = z.enum([

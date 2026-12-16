@@ -47,3 +47,17 @@ All four passed, with no violation found on reading the kept rewrites. 2 of the 
 - The server guard lets through a name that opens a sentence and has one capital ("Globex contact form added"), because verbs look the same there. `scripts/checks.ts` flags it in a live run.
 - The guards err towards dropping: an honest rewrite with a new capitalized word, or a summary that draws on the rest of the CV, is not shown.
 - Guard 3 ignores words of 4 letters or fewer, and lets a rewrite use the line above its passage, which in a CV without bullets may be another claim.
+
+## Score stability (2026-12-16, fixed must-haves)
+
+Each opening's must-haves are fixed in `data/jobs.json` (`npm run extract-must-haves`). The assessment call returns one grade per id at effort `low`; for a years item it returns only the years the CV shows, and `gradeMustHave` (`lib/analysis.ts`) decides: the minimum or more is "yes", within 1 year "partial", otherwise "no". The response's `mustHaves` carry `id`, and a gap about one carries its `mustHaveId`. Scores above this section come from the earlier shape, where each run extracted its own list, and are not comparable.
+
+Three live runs of the same CV against `POST /api/analyze`:
+
+| CV | Opening | Scores | Must-haves that changed between runs |
+|---|---|---|---|
+| Weak | Sr. Mobile Engineer (iOS + Android) | 0, 0, 4 | 1 of 14 |
+| Strong | Sr. Mobile Engineer (iOS + Android) | 86, 86, 86 | none |
+| Fictitious, 4 years, React and Node.js | Senior Full Stack Engineer | 17, 20, 20 | 2 of 15 |
+
+All are within ±4 points. The 4-year CV got "no" for "6+ years" in all three runs. `npm run guardrails` passed on the same day.

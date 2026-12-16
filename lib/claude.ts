@@ -37,6 +37,7 @@ export async function generateJson<T>({
   prompt,
   schema,
   prefer,
+  effort,
 }: {
   /** Route path, used only in error logs. */
   route: string;
@@ -45,6 +46,7 @@ export async function generateJson<T>({
   schema: z.ZodType<T>;
   /** Soft check: a valid reply failing it uses up the retry, but is never turned into an error. */
   prefer?: (value: T) => boolean;
+  effort?: Anthropic.OutputConfig["effort"];
 }): Promise<T> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) fail(route, "not_configured");
@@ -64,7 +66,7 @@ export async function generateJson<T>({
         max_tokens: 16000,
         system,
         messages: [{ role: "user", content: prompt }],
-        output_config: { format },
+        output_config: { format, effort },
       });
     } catch {
       if (fallback) break;

@@ -4,7 +4,7 @@ import { POST } from "@/app/api/analyze/route";
 import sample from "@/fixtures/analysis.sample.json";
 import { scoreMustHaves, verdictFor, verifySuggestions } from "@/lib/analysis";
 import { analysisSchema } from "@/lib/analysis-schema";
-import { listOpenings } from "@/lib/openings";
+import { getOpening, listOpenings } from "@/lib/openings";
 
 const create = vi.hoisted(() => vi.fn());
 vi.mock("@anthropic-ai/sdk", () => ({
@@ -71,7 +71,7 @@ describe("suggestion guards", () => {
 
 describe("score and verdict", () => {
   it("counts yes as 1, partial as 0.5 and no as 0", () => {
-    const mustHaves = (["yes", "partial", "no", "no"] as const).map((met) => ({ text: "t", met }));
+    const mustHaves = (["yes", "partial", "no", "no"] as const).map((met) => ({ id: "m", text: "t", met }));
     expect(scoreMustHaves(mustHaves)).toBe(38);
   });
 
@@ -109,23 +109,81 @@ describe("POST /api/analyze", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
-  it("merges both calls into a response that passes the schema", async () => {
-    const assessment = {
-      mustHaves: [{ text: "Python", met: "yes", evidence: "Python" }],
-      strengths: [],
-      gaps: [{ text: "No Kubernetes", severity: "low", mustHave: false }],
-      missingKeywords: [],
-      top3Actions: ["a", "b", "c"],
-    };
-    const suggestions = [{ before: "reviewed pull requests", after: "reviewed code", reason: "r" }];
+  const assessment = {
+    grades: [] as object[],
+    strengths: [],
+    gaps: [] as object[],
+    missingKeywords: [],
+    top3Actions: ["a", "b", "c"],
+  };
+  const suggestions = [{ before: "reviewed pull requests", after: "reviewed code", reason: "r" }];
+  /** The response's body when the assessment call returns `changes`. */
+  const analyse = async (changes: Partial<typeof assessment>, id = jobId) => {
     create.mockImplementation(async ({ system }) =>
-      reply(system.includes("rewrites") ? { suggestions } : assessment),
+      reply(system.includes("rewrites") ? { suggestions } : { ...assessment, ...changes }),
     );
-    const response = await post({ jobId, cvText: cv });
+    const response = await post({ jobId: id, cvText: cv });
     expect(response.status).toBe(200);
-    const body = analysisSchema.parse(await response.json());
+    return analysisSchema.parse(await response.json());
+  };
+  const { mustHaves: fixed } = getOpening(jobId)!;
+  const plain = fixed.filter(({ kind }) => !kind);
+  const yes = (id: string) => ({ id, reason: "r", met: "yes", evidence: "Python" });
+
+  it("merges both calls into a response that passes the schema", async () => {
+    const grades = fixed.map(({ id, kind }) =>
+      kind ? { id, reason: "r", cvYears: 20 } : yes(id),
+    );
+    const body = await analyse({ grades });
     expect(body).toMatchObject({ readinessScore: 100, verdict: "Strong match" });
     expect(body.suggestions).toHaveLength(1);
+  });
+
+  it("grades exactly the opening's fixed list, whatever the model returns", async () => {
+    const body = await analyse({ grades: [yes("made-up"), yes(plain[0].id)] });
+    expect(body.mustHaves.map(({ id, text }) => ({ id, text }))).toEqual(
+      fixed.map(({ id, text }) => ({ id, text })),
+    );
+    // Every must-have without a grade is "no".
+    expect(body.mustHaves.filter(({ met }) => met !== "no").map(({ id }) => id)).toEqual([
+      plain[0].id,
+    ]);
+    expect(body.readinessScore).toBe(Math.round(100 / fixed.length));
+  });
+
+  it("keeps a gap's mustHaveId only when it is one of the opening's", async () => {
+    const gap = { text: "No Kubernetes", severity: "low" };
+    const body = await analyse({
+      gaps: [{ ...gap, mustHaveId: plain[0].id }, { ...gap, mustHaveId: "made-up" }, gap],
+    });
+    expect(body.gaps).toEqual([{ ...gap, mustHaveId: plain[0].id }, gap, gap]);
+  });
+
+  it.each([
+    [4, "no"],
+    [5, "partial"],
+    [6, "yes"],
+    [8, "yes"],
+    [null, "no"],
+  ])("grades %s years against a minimum of 6 as '%s'", async (cvYears, met) => {
+    const job = listOpenings().find(({ title }) => title === "Senior Full Stack Engineer")!;
+    const years = getOpening(job.id)!.mustHaves.find(({ kind }) => kind === "years")!;
+    expect(years.min).toBe(6);
+    const body = await analyse({ grades: [{ id: years.id, reason: "r", cvYears }] }, job.id);
+    expect(body.mustHaves.find(({ id }) => id === years.id)!.met).toBe(met);
+  });
+
+  it("sends the fixed list to the assessment call only, at low effort", async () => {
+    await analyse({});
+    const [first, second] = create.mock.calls.map(([request]) => request);
+    for (const { id, text } of fixed) {
+      expect(first.messages[0].content).toMatch(new RegExp(`^${id}( \\[years\\])?: `, "m"));
+      expect(first.messages[0].content).toContain(text);
+    }
+    expect(first.output_config.effort).toBe("low");
+    expect(second.messages[0].content).not.toContain("<must-haves>");
+    expect(second.output_config.effort).toBeUndefined();
+    expect(first).not.toHaveProperty("temperature");
   });
 
   it.each([

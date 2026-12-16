@@ -3,33 +3,40 @@
   "verdict": "Stretch",
   "mustHaves": [
     {
+      "id": "m1",
       "text": "5+ years of backend development",
       "met": "yes",
       "evidence": "Backend developer with 5 years of experience"
     },
     {
+      "id": "m2",
       "text": "Production experience with Python",
       "met": "yes",
       "evidence": "Built REST APIs in Python and FastAPI"
     },
     {
+      "id": "m3",
       "text": "Relational databases and SQL",
       "met": "yes",
       "evidence": "Designed PostgreSQL schemas and tuned slow queries"
     },
     {
+      "id": "m4",
       "text": "Running services on Kubernetes",
       "met": "no"
     },
     {
+      "id": "m5",
       "text": "Cloud platform experience",
       "met": "no"
     },
     {
+      "id": "m6",
       "text": "Monitoring and observability",
       "met": "no"
     },
     {
+      "id": "m7",
       "text": "Technical leadership and mentoring",
       "met": "partial",
       "evidence": "Mentored two junior developers"
@@ -53,17 +60,17 @@
     {
       "text": "No Kubernetes experience is shown",
       "severity": "high",
-      "mustHave": true
+      "mustHaveId": "m4"
     },
     {
       "text": "No cloud platform is named",
       "severity": "medium",
-      "mustHave": true
+      "mustHaveId": "m5"
     },
     {
       "text": "No observability or monitoring tools are shown",
       "severity": "low",
-      "mustHave": true
+      "mustHaveId": "m6"
     }
   ],
   "missingKeywords": [

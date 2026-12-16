@@ -66,7 +66,7 @@ export function ReadinessReport() {
                       {gap.severity}
                     </span>
                     {gap.text}
-                    {gap.mustHave && (
+                    {gap.mustHaveId && (
                       <span className="ml-2 whitespace-nowrap rounded bg-neutral-100 px-1.5 text-xs font-medium text-neutral-600">
                         Must-have
                       </span>

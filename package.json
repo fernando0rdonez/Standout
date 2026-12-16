@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "guardrails": "node --experimental-strip-types scripts/guardrails.ts"
+    "guardrails": "node --experimental-strip-types scripts/guardrails.ts",
+    "extract-must-haves": "node --experimental-strip-types scripts/extract-must-haves.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
