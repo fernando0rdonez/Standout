@@ -4,9 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import CheckPage from "@/app/check/page";
 import HomePage from "@/app/page";
 import ResultsPage from "@/app/results/page";
+import { listOpenings } from "@/lib/openings";
 
 const replace = vi.fn();
-const session = vi.hoisted(() => ({ jobId: null as string | null, cvText: null as string | null }));
+const session = vi.hoisted(() => ({
+  jobId: null as string | null,
+  cvText: null as string | null,
+  setJobId: vi.fn(),
+}));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/components/candidate-session", () => ({
@@ -19,14 +24,15 @@ vi.mock("react", async (original) => ({
   useEffect: (effect: () => void) => effect(),
 }));
 
-const check = async (notice?: string) =>
+const check = async (notice?: string, job?: string) =>
   renderToStaticMarkup(
-    await CheckPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ notice }) }),
+    await CheckPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ notice, job }) }),
   );
 
 beforeEach(() => {
   Object.assign(session, { jobId: null, cvText: null });
   replace.mockClear();
+  session.setJobId.mockClear();
 });
 
 describe("pages", () => {
@@ -54,5 +60,33 @@ describe("pages", () => {
     expect(renderToStaticMarkup(<ResultsPage />)).toBe("");
     expect(replace).toHaveBeenCalledWith("/check?notice=nothing-kept");
     expect(await check("nothing-kept")).toContain("Nothing was kept");
+  });
+
+  it("selects and previews the opening in ?job", async () => {
+    const [first, second] = listOpenings();
+    for (const { id } of [first, second]) {
+      const html = await check(undefined, id);
+      expect(session.setJobId).toHaveBeenLastCalledWith(id);
+      expect(html).toContain("Selected:");
+      expect(html).toContain("<article");
+      expect(html).not.toContain("Opening not found");
+    }
+    const html = await check(undefined, first.id);
+    expect(html).toMatch(/<h[1-3]>/);
+    expect(html).toContain("<li>");
+  });
+
+  it("shows the list with a note for an unknown ?job", async () => {
+    const html = await check(undefined, "unknown");
+    expect(html).toContain("Opening not found");
+    expect(html).toContain(listOpenings()[0].title);
+    expect(html).not.toContain("<article");
+    expect(session.setJobId).not.toHaveBeenCalled();
+  });
+
+  it("shows different leading tags for same-titled openings", async () => {
+    const rows = (await check()).split("<li>").filter((row) => row.includes("Python Engineer B."));
+    const firstTags = rows.map((row) => row.match(/text-xs">([^<]+)</)?.[1]);
+    expect(firstTags).toEqual(["SQL", "Django"]);
   });
 });
