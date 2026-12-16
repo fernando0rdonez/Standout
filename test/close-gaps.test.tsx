@@ -73,7 +73,7 @@ const setup = async (data = first, ...replies: Response[]) => {
 
 const questions = () => screen.queryAllByText(/^This role requires:/).map((p) => p.textContent);
 const choose = (name: "Yes" | "No", question: number) =>
-  fireEvent.click(screen.getAllByRole("button", { name })[question]);
+  fireEvent.click(screen.getAllByRole("radio", { name })[question]);
 const submit = () => screen.getByRole<HTMLButtonElement>("button", { name: "Re-check my fit" });
 const type = (value: string) => fireEvent.change(screen.getByRole("textbox"), { target: { value } });
 
@@ -189,7 +189,7 @@ describe("CloseGaps", () => {
     const recheck = async (text: string) => {
       type(text);
       fireEvent.click(submit());
-      await screen.findByRole("button", { name: "Re-check my fit" });
+      fireEvent.click(await screen.findByRole("button", { name: "Edit my answers" }));
     };
 
     toggle(0);
@@ -209,7 +209,6 @@ describe("CloseGaps", () => {
     toggle(1);
 
     await recheck("Ran CI.");
-    await screen.findByText("25 → ", { exact: false });
     expect(tailored()).toBe("Developed tools.\n- Ran CI.");
 
     await recheck("Ran CD.");
@@ -231,7 +230,7 @@ describe("CloseGaps", () => {
     const card = () => screen.queryByText("New, from your answer");
     const recheck = async () => {
       fireEvent.click(submit());
-      await screen.findByRole("button", { name: "Re-check my fit" });
+      fireEvent.click(await screen.findByRole("button", { name: "Edit my answers" }));
     };
     const yes = async () => {
       choose("Yes", 0);
@@ -253,7 +252,6 @@ describe("CloseGaps", () => {
     choose("Yes", 1);
     type("Ran a test suite.");
     await recheck();
-    await screen.findByText("25 → ", { exact: false });
     expect(card()).toBeNull();
     expect(tailored()).toBe("Developed tools.");
 
@@ -265,7 +263,7 @@ describe("CloseGaps", () => {
     // Every answer is No: no request.
     choose("No", 0);
     fetch.mockClear();
-    await recheck();
+    fireEvent.click(submit());
     expect(fetch).not.toHaveBeenCalled();
     expect(card()).toBeNull();
     expect(screen.getByText("Accepted 1 / 1")).toBeTruthy();
