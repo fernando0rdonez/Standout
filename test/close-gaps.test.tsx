@@ -134,7 +134,7 @@ describe("CloseGaps", () => {
       first,
       recheckReply(mustHave("high", "yes"), mustHave("medium", "partial")),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    fireEvent.click(screen.getByRole("switch"));
     choose("Yes", 0);
     type("Ran CI for 4 services.");
     choose("No", 1);
@@ -185,15 +185,14 @@ describe("CloseGaps", () => {
       addReply(add("Ran CD.", "Ran CD.")),
     );
     const tailored = () => document.getElementById("tailored-cv")!.textContent;
-    const press = (name: string, i: number) =>
-      fireEvent.click(screen.getAllByRole("button", { name })[i]);
+    const toggle = (i: number) => fireEvent.click(screen.getAllByRole("switch")[i]);
     const recheck = async (text: string) => {
       type(text);
       fireEvent.click(submit());
       await screen.findByRole("button", { name: "Re-check my fit" });
     };
 
-    press("Accept", 0);
+    toggle(0);
     choose("Yes", 0);
     choose("No", 1);
     choose("No", 2);
@@ -203,11 +202,11 @@ describe("CloseGaps", () => {
     expect(screen.getByText("Accepted 1 / 2")).toBeTruthy();
     expect(tailored()).toBe("Developed tools.");
 
-    press("Accept", 1);
+    toggle(1);
     expect(tailored()).toBe("Developed tools.\n- Ran CI.");
-    press("Reject", 1);
+    toggle(1);
     expect(tailored()).toBe("Developed tools.");
-    press("Accept", 1);
+    toggle(1);
 
     await recheck("Ran CI.");
     await screen.findByText("25 → ", { exact: false });
@@ -240,9 +239,9 @@ describe("CloseGaps", () => {
       await recheck();
       await screen.findByText("New, from your answer");
     };
-    const acceptAdd = () => fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[1]);
+    const acceptAdd = () => fireEvent.click(screen.getAllByRole("switch")[1]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    fireEvent.click(screen.getByRole("switch"));
     choose("No", 1);
     choose("No", 2);
     await yes();

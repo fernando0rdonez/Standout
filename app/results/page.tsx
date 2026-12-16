@@ -1,30 +1,20 @@
 import { AnalysisProvider } from "@/components/analysis";
-import { CloseGaps } from "@/components/CloseGaps";
-import { MockInterviewCard } from "@/components/MockInterviewCard";
-import { PrivacyNotice } from "@/components/PrivacyNotice";
-import { ReadinessReport } from "@/components/ReadinessReport";
 import { ResultsGuard } from "@/components/ResultsGuard";
-import { ResumeCheck } from "@/components/ResumeCheck";
-import { SkillsTest } from "@/components/SkillsTest";
-import { Container } from "@/components/ui/Container";
-import { SiteNav } from "@/components/ui/SiteNav";
+import { ResultsViews } from "@/components/ResultsViews";
+import { getOpening, listOpenings } from "@/lib/openings";
 
 export default function ResultsPage() {
+  const openings = listOpenings().map(({ id, title }) => ({
+    id,
+    title,
+    mustHaves: getOpening(id)!.mustHaves.length,
+  }));
+
   return (
     <ResultsGuard>
-      <SiteNav />
-      <main>
-        <Container className="space-y-6 py-8">
-          <AnalysisProvider>
-            <ReadinessReport />
-            <ResumeCheck />
-            <CloseGaps />
-          </AnalysisProvider>
-          <SkillsTest />
-          <MockInterviewCard />
-          <PrivacyNotice />
-        </Container>
-      </main>
+      <AnalysisProvider>
+        <ResultsViews openings={openings} />
+      </AnalysisProvider>
     </ResultsGuard>
   );
 }

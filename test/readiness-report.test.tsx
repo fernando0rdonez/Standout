@@ -2,6 +2,7 @@ import { isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReadinessReport } from "@/components/ReadinessReport";
+import { Button } from "@/components/ui/Button";
 import { analysisSchema } from "@/lib/analysis-schema";
 import fixture from "@/fixtures/analysis.sample.json";
 
@@ -18,7 +19,7 @@ const render = () => renderToStaticMarkup(<ReadinessReport />).replaceAll("&#x27
 function findButton(node: ReactNode): { onClick: () => void } | undefined {
   if (Array.isArray(node)) return node.map(findButton).find(Boolean);
   if (!isValidElement<{ children?: ReactNode; onClick: () => void }>(node)) return;
-  return node.type === "button" ? node.props : findButton(node.props.children);
+  return node.type === Button ? node.props : findButton(node.props.children);
 }
 
 beforeEach(() => {
@@ -36,7 +37,7 @@ describe("ReadinessReport", () => {
     expect(html).toContain(sample.verdict);
     for (const { text, evidence } of sample.strengths) {
       expect(html).toContain(text);
-      expect(html).toContain(`>From your CV: ${evidence}<`);
+      expect(html).toContain(`>“${evidence}”<`);
     }
     const positions = sample.gaps.map((gap) => html.indexOf(gap.text));
     expect(sample.gaps.map((gap) => gap.severity)).toEqual(["high", "medium", "low"]);
@@ -47,7 +48,7 @@ describe("ReadinessReport", () => {
     expect(html).toContain("Only add these if they are true for you");
     for (const keyword of sample.missingKeywords) expect(html).toContain(`>${keyword}</li>`);
 
-    const actions = html.match(/<ol[^>]*list-decimal[^>]*>(.*?)<\/ol>/)![1];
+    const actions = html.match(/<ol[^>]*>(.*?)<\/ol>/)![1];
     expect(actions.match(/<li/g)).toHaveLength(3);
     for (const action of sample.top3Actions) expect(actions).toContain(action);
   });
@@ -65,8 +66,19 @@ describe("ReadinessReport", () => {
     expect(html).toContain("Too many requests.");
     expect(html).toContain("Retry");
 
-    findButton(ReadinessReport())!.onClick();
+    findButton(ReadinessReport({}))!.onClick();
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it.each([9, 15])("shows one named segment for each of %i must-haves", (count) => {
+    const mustHaves = Array.from({ length: count }, (_, i) => ({
+      id: `m${i}`,
+      text: `Need ${i}`,
+      met: "partial" as const,
+    }));
+    analysis.current = success({ ...sample, mustHaves });
+    const html = render();
+    expect(html.match(/role="img" aria-label="Need \d+: partial"/g)).toHaveLength(count);
   });
 
   it("replaces empty lists with a positive note", () => {

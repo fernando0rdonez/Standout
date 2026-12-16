@@ -52,7 +52,7 @@ describe("pages", () => {
 
     Object.assign(session, { jobId: "job", cvText: "cv" });
     const results = renderToStaticMarkup(<ResultsPage />);
-    for (const title of ["Readiness report", "Resume check", "Skills test", "Mock Interview — coming soon"]) {
+    for (const title of ["Analysing your CV", "Skills test", "Replay analysis", "Change CV"]) {
       expect(results).toContain(title);
     }
     expect(replace).not.toHaveBeenCalled();
