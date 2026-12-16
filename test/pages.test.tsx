@@ -29,6 +29,14 @@ const check = async (notice?: string, job?: string) =>
     await CheckPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ notice, job }) }),
   );
 
+const home = async (job?: string) =>
+  renderToStaticMarkup(
+    await HomePage({ params: Promise.resolve({}), searchParams: Promise.resolve({ job }) }),
+  );
+
+const privacy =
+  "Standout doesn&#x27;t store your CV or your results. Your CV is sent to the Claude API only to analyse it, then discarded.";
+
 beforeEach(() => {
   Object.assign(session, { jobId: null, cvText: null });
   replace.mockClear();
@@ -37,7 +45,6 @@ beforeEach(() => {
 
 describe("pages", () => {
   it("render their slots", async () => {
-    expect(renderToStaticMarkup(<HomePage />)).toContain("Standout");
     const html = await check();
     expect(html).toContain("Choose an opening");
     expect(html).toContain("Add your CV");
@@ -45,10 +52,32 @@ describe("pages", () => {
 
     Object.assign(session, { jobId: "job", cvText: "cv" });
     const results = renderToStaticMarkup(<ResultsPage />);
-    for (const title of ["Readiness report", "Resume check", "Skills test", "Mock interview"]) {
+    for (const title of ["Readiness report", "Resume check", "Skills test", "Mock Interview — coming soon"]) {
       expect(results).toContain(title);
     }
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("shows the hook, the 3 steps and the CTA on /", async () => {
+    const html = await home();
+    for (const text of [
+      "Don&#x27;t let your referral get overlooked",
+      "Pick an opening",
+      "Add your CV",
+      "Get your report and practice test",
+      "Check my CV",
+    ]) {
+      expect(html).toContain(text);
+    }
+    expect(html).toContain('href="/check"');
+    expect(await home("abc-123")).toContain('href="/check?job=abc-123"');
+  });
+
+  it("shows the privacy notice on /, /check and /results", async () => {
+    expect(await home()).toContain(privacy);
+    expect(await check()).toContain(privacy);
+    Object.assign(session, { jobId: "job", cvText: "cv" });
+    expect(renderToStaticMarkup(<ResultsPage />)).toContain(privacy);
   });
 
   it.each([

@@ -1,5 +1,6 @@
 import { AnalysisProvider } from "@/components/analysis";
 import { MockInterviewCard } from "@/components/MockInterviewCard";
+import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { ReadinessReport } from "@/components/ReadinessReport";
 import { ResultsGuard } from "@/components/ResultsGuard";
 import { ResumeCheck } from "@/components/ResumeCheck";
@@ -14,6 +15,7 @@ export default function ResultsPage() {
       </AnalysisProvider>
       <SkillsTest />
       <MockInterviewCard />
+      <PrivacyNotice />
     </ResultsGuard>
   );
 }
