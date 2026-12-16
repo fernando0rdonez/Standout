@@ -1,0 +1,185 @@
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { POST } from "@/app/api/analyze/route";
+import sample from "@/fixtures/analysis.sample.json";
+import { scoreMustHaves, verdictFor, verifySuggestions } from "@/lib/analysis";
+import { analysisSchema } from "@/lib/analysis-schema";
+import { listOpenings } from "@/lib/openings";
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock("@anthropic-ai/sdk", () => ({
+  default: class {
+    messages = { create };
+  },
+}));
+
+const cv = `Jane Doe - Backend Developer
+Built REST APIs in Python for a
+payments   team of 50 people.
+Maintained the CI pipelines and reviewed pull requests.
+${"Worked on internal tools. ".repeat(12)}`;
+
+const verify = (...drafts: [before: string, after: string][]) =>
+  verifySuggestions(
+    drafts.map(([before, after]) => ({ before, after, reason: "r" })),
+    cv,
+    ["Python", "Kubernetes", "Amazon Web Services (AWS)"],
+  );
+
+describe("suggestion guards", () => {
+  it("drops a made-up quote, and one that cuts a number in half", () => {
+    expect(verify(["Led a team of engineers", "Led engineers"])).toEqual([]);
+    expect(verify(["payments team of 5", "team of 5"])).toEqual([]);
+  });
+
+  it("keeps a quote differing only in whitespace, with the CV's exact span", () => {
+    const [kept] = verify(["for a payments team of 50 people.", "for a 50-person payments team."]);
+    expect(kept.before).toBe("for a\npayments   team of 50 people.");
+    expect(cv.slice(kept.start, kept.end)).toBe(kept.before);
+  });
+
+  it("drops a rewrite that changes nothing but spacing", () => {
+    expect(verify(["for a payments team", "for a payments team"])).toEqual([]);
+  });
+
+  it("keeps only the first of overlapping suggestions", () => {
+    const kept = verify(
+      ["Built REST APIs in Python", "Developed Python REST APIs"],
+      ["APIs in Python for a payments team", "Python APIs for payments"],
+      ["reviewed pull requests", "reviewed code"],
+    );
+    expect(kept.map((s) => [s.id, s.after])).toEqual([
+      ["s1", "Developed Python REST APIs"],
+      ["s2", "reviewed code"],
+    ]);
+  });
+
+  it.each([
+    "Maintained 12 CI pipelines",
+    "Maintained Kubernetes CI pipelines",
+    "Maintained CI pipelines on AWS",
+  ])("drops an 'after' that invents: %s", (after) => {
+    expect(verify(["Maintained the CI pipelines", after])).toEqual([]);
+  });
+
+  it("keeps at most 8", () => {
+    const words = "abcdefghij".split("").map((letter) => `item-${letter}`);
+    const drafts = words.map((word) => ({ before: word, after: word.toUpperCase(), reason: "r" }));
+    expect(verifySuggestions(drafts, words.join("\n"), [])).toHaveLength(8);
+  });
+});
+
+describe("score and verdict", () => {
+  it("counts yes as 1, partial as 0.5 and no as 0", () => {
+    const mustHaves = (["yes", "partial", "no", "no"] as const).map((met) => ({ text: "t", met }));
+    expect(scoreMustHaves(mustHaves)).toBe(38);
+  });
+
+  it.each([
+    [100, "Strong match"],
+    [80, "Strong match"],
+    [79, "Good match with gaps"],
+    [60, "Good match with gaps"],
+    [59, "Stretch"],
+    [40, "Stretch"],
+    [39, "Not a match yet"],
+  ])("%i is '%s'", (score, verdict) => expect(verdictFor(score)).toBe(verdict));
+});
+
+describe("POST /api/analyze", () => {
+  const jobId = listOpenings()[0].id;
+  let ip = 0;
+  const post = (body: unknown, headers: Record<string, string> = {}) =>
+    POST(
+      new Request("http://test/api/analyze", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": `${ip}`, ...headers },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      }),
+    );
+  const reply = (value: unknown) => ({
+    stop_reason: "end_turn",
+    content: [{ type: "text", text: JSON.stringify(value) }],
+  });
+
+  beforeEach(() => {
+    ip++;
+    create.mockReset();
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("merges both calls into a response that passes the schema", async () => {
+    const assessment = {
+      mustHaves: [{ text: "Python", met: "yes", evidence: "Python" }],
+      strengths: [],
+      gaps: [{ text: "No Kubernetes", severity: "low", mustHave: false }],
+      missingKeywords: [],
+      top3Actions: ["a", "b", "c"],
+    };
+    const suggestions = [{ before: "reviewed pull requests", after: "reviewed code", reason: "r" }];
+    create.mockImplementation(async ({ system }) =>
+      reply(system.includes("rewrites") ? { suggestions } : assessment),
+    );
+    const response = await post({ jobId, cvText: cv });
+    expect(response.status).toBe(200);
+    const body = analysisSchema.parse(await response.json());
+    expect(body).toMatchObject({ readinessScore: 100, verdict: "Strong match" });
+    expect(body.suggestions).toHaveLength(1);
+  });
+
+  it.each([
+    ["CV over 30,000 characters", 413, { jobId, cvText: "a".repeat(30_001) }],
+    ["CV under 300 characters", 400, { jobId, cvText: "a".repeat(299) }],
+    ["CV that is not a string", 400, { jobId, cvText: 1 }],
+    ["unknown jobId", 400, { jobId: "unknown", cvText: cv }],
+    ["body that is not JSON", 400, "nope"],
+  ])("refuses a %s with %i", async (_, status, body) => {
+    const response = await post(body);
+    expect(response.status).toBe(status);
+    expect((await response.json()).error).toBeTruthy();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("refuses multipart with 400", async () => {
+    const response = await post("x", { "content-type": "multipart/form-data; boundary=x" });
+    expect(response.status).toBe(400);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("refuses the 11th request in 10 minutes with 429", async () => {
+    for (let i = 0; i < 10; i++) expect((await post({})).status).toBe(400);
+    expect((await post({ jobId, cvText: cv })).status).toBe(429);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("answers 502 when the output fails the schema twice", async () => {
+    create.mockResolvedValue(reply({ nope: true }));
+    const response = await post({ jobId, cvText: cv });
+    expect(response.status).toBe(502);
+    expect((await response.json()).error).toMatch(/could not be read/);
+  });
+});
+
+describe("sample fixture", () => {
+  const sampleCv = readFileSync(
+    new URL("../fixtures/analysis.sample.cv.txt", import.meta.url),
+    "utf8",
+  );
+  const parsed = analysisSchema.parse(sample);
+
+  it("passes the schema, with the score and verdict its must-haves give", () => {
+    expect(parsed).toEqual(sample);
+    expect(parsed.readinessScore).toBe(scoreMustHaves(parsed.mustHaves));
+    expect(parsed.verdict).toBe(verdictFor(parsed.readinessScore));
+  });
+
+  it("has suggestions that quote the sample CV at their offsets and pass the guards", () => {
+    for (const { before, start, end } of parsed.suggestions) {
+      expect(sampleCv.slice(start, end)).toBe(before);
+    }
+    expect(verifySuggestions(parsed.suggestions, sampleCv, ["Kubernetes", "Datadog"])).toEqual(
+      parsed.suggestions,
+    );
+  });
+});

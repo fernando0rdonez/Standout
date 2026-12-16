@@ -1,0 +1,114 @@
+{
+  "readinessScore": 50,
+  "verdict": "Stretch",
+  "mustHaves": [
+    {
+      "text": "5+ years of backend development",
+      "met": "yes",
+      "evidence": "Backend developer with 5 years of experience"
+    },
+    {
+      "text": "Production experience with Python",
+      "met": "yes",
+      "evidence": "Built REST APIs in Python and FastAPI"
+    },
+    {
+      "text": "Relational databases and SQL",
+      "met": "yes",
+      "evidence": "Designed PostgreSQL schemas and tuned slow queries"
+    },
+    {
+      "text": "Running services on Kubernetes",
+      "met": "no"
+    },
+    {
+      "text": "Cloud platform experience",
+      "met": "no"
+    },
+    {
+      "text": "Monitoring and observability",
+      "met": "no"
+    },
+    {
+      "text": "Technical leadership and mentoring",
+      "met": "partial",
+      "evidence": "Mentored two junior developers"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "Hands-on Python API work used by other teams",
+      "evidence": "Built REST APIs in Python and FastAPI"
+    },
+    {
+      "text": "Database performance work with a measured result",
+      "evidence": "cutting report time by 40%"
+    },
+    {
+      "text": "Mentoring and code review",
+      "evidence": "Mentored two junior developers and reviewed pull requests."
+    }
+  ],
+  "gaps": [
+    {
+      "text": "No Kubernetes experience is shown",
+      "severity": "high",
+      "mustHave": true
+    },
+    {
+      "text": "No cloud platform is named",
+      "severity": "medium",
+      "mustHave": true
+    },
+    {
+      "text": "No observability or monitoring tools are shown",
+      "severity": "low",
+      "mustHave": true
+    }
+  ],
+  "missingKeywords": [
+    "Kubernetes",
+    "cloud",
+    "Datadog",
+    "microservices"
+  ],
+  "top3Actions": [
+    "If you have deployed to Kubernetes or a cloud platform, say where and what you ran.",
+    "Move the database tuning result near the top of your experience.",
+    "Describe the decisions you owned, not only the tasks you completed."
+  ],
+  "suggestions": [
+    {
+      "id": "s1",
+      "before": "Backend developer with 5 years of experience building web services for logistics products.",
+      "after": "Backend developer with 5 years of experience building web services and APIs for logistics products.",
+      "reason": "Names APIs in the first line, where a reader looks first.",
+      "start": 38,
+      "end": 128
+    },
+    {
+      "id": "s2",
+      "before": "Built REST APIs in Python and FastAPI used by the\n  dispatch   and billing teams.",
+      "after": "Built Python REST APIs with FastAPI that the dispatch and billing teams use.",
+      "reason": "Leads with Python, the opening's main skill.",
+      "start": 195,
+      "end": 276
+    },
+    {
+      "id": "s3",
+      "before": "Designed PostgreSQL schemas and tuned slow queries, cutting report time by 40%.",
+      "after": "Cut report time by 40% by tuning slow queries and designing PostgreSQL schemas.",
+      "reason": "Opens with the measured result.",
+      "start": 279,
+      "end": 358
+    },
+    {
+      "id": "s4",
+      "before": "Mentored two junior developers and reviewed pull requests.",
+      "after": "Reviewed pull requests and mentored two junior developers.",
+      "reason": "Puts code review, a daily part of technical leadership, first.",
+      "start": 436,
+      "end": 494
+    }
+  ]
+}

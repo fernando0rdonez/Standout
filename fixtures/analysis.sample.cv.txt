@@ -1,0 +1,22 @@
+Sam Okafor
+Backend Developer
+
+Summary
+Backend developer with 5 years of experience building web services for logistics products.
+
+Experience
+Northwind Freight - Backend Developer (2022 - 2026)
+- Built REST APIs in Python and FastAPI used by the
+  dispatch   and billing teams.
+- Designed PostgreSQL schemas and tuned slow queries, cutting report time by 40%.
+- Packaged services with Docker and set up CI pipelines in GitHub Actions.
+- Mentored two junior developers and reviewed pull requests.
+
+Harbor Labs - Software Developer (2021 - 2022)
+- Maintained a Java service that imports carrier rates every night.
+
+Skills
+Python, FastAPI, Java, PostgreSQL, Docker, Git
+
+Education
+B.Sc. in Computer Science, 2020
