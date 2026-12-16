@@ -1,3 +1,4 @@
+import { AnalysisProvider } from "@/components/analysis";
 import { MockInterviewCard } from "@/components/MockInterviewCard";
 import { ReadinessReport } from "@/components/ReadinessReport";
 import { ResultsGuard } from "@/components/ResultsGuard";
@@ -7,8 +8,10 @@ import { SkillsTest } from "@/components/SkillsTest";
 export default function ResultsPage() {
   return (
     <ResultsGuard>
-      <ReadinessReport />
-      <ResumeCheck />
+      <AnalysisProvider>
+        <ReadinessReport />
+        <ResumeCheck />
+      </AnalysisProvider>
       <SkillsTest />
       <MockInterviewCard />
     </ResultsGuard>
