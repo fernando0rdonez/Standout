@@ -1,4 +1,5 @@
-import { analyze } from "@/lib/analysis";
+import { analyze, recheck } from "@/lib/analysis";
+import { answersSchema } from "@/lib/analysis-schema";
 import { aiErrorResponse } from "@/lib/claude";
 import { CV_TEXT_MAX_CHARS, CV_TEXT_MIN_CHARS } from "@/lib/limits";
 import { getOpening } from "@/lib/openings";
@@ -16,7 +17,11 @@ export async function POST(request: Request): Promise<Response> {
     return reject(400, "Send the request as JSON.");
   }
   const body: unknown = await request.json().catch(() => null);
-  const { jobId, cvText } = (body ?? {}) as { jobId?: unknown; cvText?: unknown };
+  const { jobId, cvText, answers } = (body ?? {}) as {
+    jobId?: unknown;
+    cvText?: unknown;
+    answers?: unknown;
+  };
 
   if (typeof cvText !== "string") return reject(400, "The CV text is missing.");
   if (cvText.length > CV_TEXT_MAX_CHARS) {
@@ -28,8 +33,17 @@ export async function POST(request: Request): Promise<Response> {
   const job = typeof jobId === "string" ? getOpening(jobId) : null;
   if (!job) return reject(400, "That opening is not available.");
 
+  // With answers, only the answered must-haves are graded again.
+  const parsed = answersSchema.optional().safeParse(answers);
+  const ids = new Set(job.mustHaves.map(({ id }) => id));
+  if (!parsed.success || parsed.data?.some(({ mustHaveId }) => !ids.has(mustHaveId))) {
+    return reject(400, "Those answers are not valid.");
+  }
+
   try {
-    return Response.json(await analyze(job, cvText));
+    return Response.json(
+      parsed.data ? await recheck(job, cvText, parsed.data) : await analyze(job, cvText),
+    );
   } catch (error) {
     return aiErrorResponse(error);
   }

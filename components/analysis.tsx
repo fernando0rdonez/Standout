@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useCandidateSession } from "@/components/candidate-session";
 import type { Analysis } from "@/lib/analysis-schema";
+import { mergeGrades, scoreMustHaves, verdictFor } from "@/lib/score";
 
 type State =
   | { status: "loading"; data: null; error: null }
@@ -19,11 +20,20 @@ type State =
 
 const LOADING: State = { status: "loading", data: null, error: null };
 
-const AnalysisContext = createContext<(State & { retry: () => void }) | null>(null);
+type Actions = {
+  /** Whether the grades of a re-check were merged into the result. */
+  rechecked: boolean;
+  retry: () => void;
+  /** Takes the grades of a re-check into the result, then scores it again. */
+  merge: (grades: Analysis["mustHaves"]) => void;
+};
+
+const AnalysisContext = createContext<(State & Actions) | null>(null);
 
 export function AnalysisProvider({ children }: { children: ReactNode }) {
   const { jobId, cvText } = useCandidateSession();
   const [state, setState] = useState<State>(LOADING);
+  const [rechecked, setRechecked] = useState(false);
   const started = useRef(false);
 
   const load = useCallback(async () => {
@@ -57,7 +67,18 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
     void load();
   };
 
-  return <AnalysisContext value={{ ...state, retry }}>{children}</AnalysisContext>;
+  const merge = (grades: Analysis["mustHaves"]) => {
+    setRechecked(true);
+    setState((current) => {
+      if (current.status !== "success") return current;
+      const mustHaves = mergeGrades(current.data.mustHaves, grades);
+      const readinessScore = scoreMustHaves(mustHaves);
+      const verdict = verdictFor(readinessScore);
+      return { ...current, data: { ...current.data, mustHaves, readinessScore, verdict } };
+    });
+  };
+
+  return <AnalysisContext value={{ ...state, retry, merge, rechecked }}>{children}</AnalysisContext>;
 }
 
 export function useAnalysis() {

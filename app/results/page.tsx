@@ -1,4 +1,5 @@
 import { AnalysisProvider } from "@/components/analysis";
+import { CloseGaps } from "@/components/CloseGaps";
 import { MockInterviewCard } from "@/components/MockInterviewCard";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { ReadinessReport } from "@/components/ReadinessReport";
@@ -12,6 +13,7 @@ export default function ResultsPage() {
       <AnalysisProvider>
         <ReadinessReport />
         <ResumeCheck />
+        <CloseGaps />
       </AnalysisProvider>
       <SkillsTest />
       <MockInterviewCard />
