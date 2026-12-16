@@ -1,6 +1,7 @@
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { OpeningList } from "@/components/OpeningList";
+import { Eyebrow } from "@/components/ui/Eyebrow";
 import { getOpening, listOpenings } from "@/lib/openings";
 
 // Tailwind's reset strips heading and list styles, so they are restored here.
@@ -9,23 +10,32 @@ const markdownStyles =
 
 export function OpeningPicker({ jobId }: { jobId?: string }) {
   const opening = jobId ? getOpening(jobId) : null;
+  const openings = listOpenings();
 
   return (
-    <section className="space-y-4 rounded-lg border border-neutral-300 bg-white p-6">
-      <h2 className="text-lg font-semibold">Choose an opening</h2>
+    <section className="min-w-0 space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 className="text-[17px] font-medium">Opening</h2>
+        <Eyebrow>{openings.length} open roles</Eyebrow>
+      </div>
       {jobId && !opening && (
-        <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+        <p role="status" className="rounded-xl border border-neutral-200 p-3 text-sm">
           Opening not found. Please choose one from the list.
         </p>
       )}
-      <OpeningList openings={listOpenings()} previewId={opening?.id ?? null} />
-      {opening && (
-        <article className="max-h-96 overflow-y-auto border-t border-neutral-200 pt-4">
-          <div className={markdownStyles}>
-            <Markdown remarkPlugins={[remarkGfm]}>{opening.description}</Markdown>
-          </div>
-        </article>
-      )}
+      <OpeningList
+        openings={openings}
+        previewId={opening?.id ?? null}
+        preview={
+          opening && (
+            <article tabIndex={0} className="max-h-96 overflow-y-auto pb-4">
+              <div className={markdownStyles}>
+                <Markdown remarkPlugins={[remarkGfm]}>{opening.description}</Markdown>
+              </div>
+            </article>
+          )
+        }
+      />
     </section>
   );
 }

@@ -2,11 +2,16 @@
 
 import { useState } from "react";
 import { useCandidateSession } from "@/components/candidate-session";
+import { Button } from "@/components/ui/Button";
+import { Eyebrow } from "@/components/ui/Eyebrow";
+import { GroupedList } from "@/components/ui/GroupedList";
+import { Orb } from "@/components/ui/Orb";
 import type { Question } from "@/lib/skills-test";
 
-const BUTTON = "rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white";
+// Stable, so that it runs on mount only: each new question takes the focus.
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
-export function SkillsTest() {
+export function SkillsTest({ onBack }: { onBack?: () => void }) {
   const { jobId, cvText } = useCandidateSession();
   const [questions, setQuestions] = useState<Question[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -40,110 +45,166 @@ export function SkillsTest() {
   function content() {
     if (loading) {
       return (
-        <p role="status" className="text-sm text-neutral-500">
-          Writing your questions… this can take up to a minute.
-        </p>
+        <div className="mt-16 flex flex-col items-center gap-6 text-center">
+          <Orb size={64} breathe />
+          <p role="status" className="text-neutral-600">
+            Writing your questions… this can take up to a minute.
+          </p>
+        </div>
       );
     }
     if (error) {
       return (
-        <>
-          <p role="alert" className="text-sm text-red-700">
+        <div className="mt-16 flex flex-col items-center gap-6 text-center">
+          <p role="alert" className="text-red-700">
             {error}
           </p>
-          <button type="button" className={BUTTON} onClick={load}>
-            Try again
-          </button>
-        </>
+          <Button onClick={load}>Try again</Button>
+        </div>
       );
     }
     if (!questions) {
       return (
-        <>
-          <p className="text-sm text-neutral-500">
+        <div className="mt-16 flex flex-col items-center gap-6 text-center">
+          <Orb size={64} breathe />
+          <p className="max-w-[440px] leading-relaxed text-neutral-600">
             8 questions on what this opening requires and where your CV looks weak. Results are not stored.
           </p>
-          <button type="button" className={BUTTON} onClick={load}>
-            Start the Skills Test
-          </button>
-        </>
+          <Button onClick={load}>Start the Skills Test</Button>
+        </div>
       );
     }
     if (index === questions.length) {
       const missed = questions.filter((q, i) => answers[i] !== q.correctIndex);
       const topics = [...new Set(missed.map((q) => q.topic))];
       return (
-        <>
-          <p className="text-2xl font-semibold">
-            Score: {questions.length - missed.length}/{questions.length}
+        <div className="mt-16 flex animate-in flex-col items-center text-center">
+          <Orb size={64} breathe />
+          <p className="mt-7 text-8xl leading-none font-medium tracking-[-0.06em]">
+            <span className="sr-only">Score: </span>
+            {questions.length - missed.length}
+            <span className="text-[32px] tracking-tight text-neutral-500">/{questions.length}</span>
           </p>
           {topics.length > 0 && (
-            <div className="text-sm">
-              <p className="font-medium">Missed topics</p>
-              <ul className="list-disc pl-5">
+            <div className="mt-8 w-full max-w-[440px]">
+              <Eyebrow className="mb-3">Missed topics</Eyebrow>
+              <GroupedList>
                 {topics.map((topic) => (
-                  <li key={topic}>{topic}</li>
+                  <li key={topic} className="px-5 py-3.5 text-[15px]">
+                    {topic}
+                  </li>
                 ))}
-              </ul>
+              </GroupedList>
             </div>
           )}
-          <button type="button" className={BUTTON} onClick={load}>
-            Retake with new questions
-          </button>
-        </>
+          <div className="mt-8 flex flex-wrap justify-center gap-2.5">
+            <Button variant={onBack ? "secondary" : "primary"} onClick={load}>
+              Retake with new questions
+            </Button>
+            {onBack && <Button onClick={onBack}>Back to results</Button>}
+          </div>
+        </div>
       );
     }
 
-    const { question, options, correctIndex, explanation } = questions[index];
+    const { topic, focus, question, options, correctIndex, explanation } = questions[index];
     const selected = answers[index];
     const answered = selected !== undefined;
     return (
-      <>
-        <p className="text-sm text-neutral-500">
-          Question {index + 1}/{questions.length}
+      <div key={index} className="mt-12 animate-in">
+        <p className="text-[13px] text-neutral-500">
+          {topic} · {focus === "gap" ? "one of your gaps" : "must-have"}
         </p>
-        <p className="font-medium">{question}</p>
-        <ul className="space-y-2">
-          {options.map((option, i) => (
-            <li key={option}>
-              <button
-                type="button"
-                disabled={answered}
-                aria-pressed={selected === i}
-                onClick={() => setAnswers([...answers, i])}
-                className={`w-full rounded-md border p-3 text-left text-sm ${
-                  answered && i === correctIndex
-                    ? "border-green-600 bg-green-50"
-                    : selected === i
-                      ? "border-red-600 bg-red-50"
-                      : "border-neutral-300"
-                }`}
-              >
-                {option}
-                {answered && i === correctIndex && <span className="font-medium"> ✓ Correct answer</span>}
-                {selected === i && i !== correctIndex && <span className="font-medium"> ✗ Your answer</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <h3
+          ref={focusOnMount}
+          tabIndex={-1}
+          className="mt-3 mb-8 text-2xl leading-tight font-medium tracking-[-0.03em] break-words focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-[30px]"
+        >
+          {question}
+        </h3>
+        <GroupedList aria-label="Answer options">
+          {options.map((option, i) => {
+            const right = answered && i === correctIndex;
+            const wrong = selected === i && i !== correctIndex;
+            return (
+              <li key={option} className="group">
+                <button
+                  type="button"
+                  disabled={answered}
+                  aria-pressed={selected === i}
+                  onClick={() => setAnswers([...answers, i])}
+                  className={`flex min-h-[60px] w-full items-center gap-4 px-5 py-4 text-left transition-colors group-first:rounded-t-[20px] group-last:rounded-b-[20px] enabled:cursor-pointer enabled:hover:bg-neutral-50 enabled:focus-visible:relative enabled:focus-visible:z-10 ${
+                    right ? "bg-green-50" : wrong ? "bg-red-50" : answered ? "text-neutral-500" : ""
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-[26px] flex-none items-center justify-center rounded-full font-mono text-xs font-medium ${
+                      right ? "bg-met text-white" : wrong ? "bg-gap text-white" : "inset-ring inset-ring-black/12"
+                    }`}
+                  >
+                    {right || wrong ? (
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="size-3.5">
+                        <path d={right ? "M5 12l5 5 9-10" : "M6 6l12 12M18 6L6 18"} />
+                      </svg>
+                    ) : (
+                      "ABCD"[i]
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1 break-words">{option}</span>
+                  {right && <span className="sr-only">, Correct answer</span>}
+                  {selected === i && <span className="sr-only">, Your answer</span>}
+                </button>
+              </li>
+            );
+          })}
+        </GroupedList>
         {answered && (
-          <>
-            <div role="status" className="text-sm">
+          <div className="animate-in">
+            <div role="status" className="mt-6">
               <p className="font-medium">{selected === correctIndex ? "Right!" : "Wrong."}</p>
-              <p>{explanation}</p>
+              <p className="mt-1.5 leading-relaxed text-neutral-600">{explanation}</p>
             </div>
-            <button type="button" className={BUTTON} onClick={() => setIndex(index + 1)}>
-              {index + 1 === questions.length ? "See your score" : "Next question"}
-            </button>
-          </>
+            <Button autoFocus className="mt-7 h-12! px-6!" onClick={() => setIndex(index + 1)}>
+              {index + 1 === questions.length ? "See your score" : "Next question"} <span aria-hidden="true">→</span>
+            </Button>
+          </div>
         )}
-      </>
+      </div>
     );
   }
 
+  // The question being shown, while the test is running.
+  const current = !loading && !error && questions && index < questions.length ? index : null;
+
   return (
-    <section className="space-y-4 rounded-lg border border-neutral-300 bg-white p-6">
-      <h2 className="text-lg font-semibold">Skills test</h2>
+    <section className="mx-auto w-full max-w-[712px] py-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 className="font-mono text-xs font-medium tracking-[.08em] text-neutral-500 uppercase">Skills test</h2>
+        {current !== null && (
+          <Eyebrow>
+            Question {current + 1} of {questions!.length}
+          </Eyebrow>
+        )}
+      </div>
+      {current !== null && (
+        <div aria-hidden="true" className="mt-4 grid grid-cols-8 gap-1">
+          {questions!.map((q, i) => (
+            <span
+              key={q.question}
+              className={`h-1 rounded-full transition-colors ${
+                answers[i] !== undefined
+                  ? answers[i] === q.correctIndex
+                    ? "bg-met"
+                    : "bg-gap"
+                  : i === current
+                    ? "bg-neutral-950"
+                    : "bg-neutral-200"
+              }`}
+            />
+          ))}
+        </div>
+      )}
       {content()}
     </section>
   );

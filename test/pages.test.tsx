@@ -46,8 +46,8 @@ beforeEach(() => {
 describe("pages", () => {
   it("render their slots", async () => {
     const html = await check();
-    expect(html).toContain("Choose an opening");
-    expect(html).toContain("Add your CV");
+    expect(html).toContain("Choose the opening");
+    expect(html).toContain("Your CV");
     expect(html).not.toContain("Nothing was kept");
 
     Object.assign(session, { jobId: "job", cvText: "cv" });
@@ -110,13 +110,13 @@ describe("pages", () => {
     for (const { id } of [first, second]) {
       const html = await check(undefined, id);
       expect(session.setJobId).toHaveBeenLastCalledWith(id);
-      expect(html).toContain("Selected:");
+      expect(html).toContain('aria-pressed="true"');
       expect(html).toContain("<article");
       expect(html).not.toContain("Opening not found");
     }
     const html = await check(undefined, first.id);
     expect(html).toMatch(/<h[1-3]>/);
-    expect(html).toContain("<li>");
+    expect(html).toContain("<li ");
   });
 
   it("shows the list with a note for an unknown ?job", async () => {
@@ -128,8 +128,8 @@ describe("pages", () => {
   });
 
   it("shows different leading tags for same-titled openings", async () => {
-    const rows = (await check()).split("<li>").filter((row) => row.includes("Python Engineer B."));
-    const firstTags = rows.map((row) => row.match(/text-xs">([^<]+)</)?.[1]);
+    const rows = (await check()).split("<li ").filter((row) => row.includes("Python Engineer B."));
+    const firstTags = rows.map((row) => row.match(/ · ([^<,]+)/)?.[1]);
     expect(firstTags).toEqual(["SQL", "Django"]);
   });
 });

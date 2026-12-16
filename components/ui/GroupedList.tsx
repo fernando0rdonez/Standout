@@ -20,11 +20,14 @@ export function ListRow({
   selected,
   href,
   onClick,
+  below,
 }: {
   children: ReactNode;
   selected?: boolean;
   href?: string;
   onClick?: () => void;
+  /** Shown under the row, outside its click target. */
+  below?: ReactNode;
 }) {
   const content = <span className="min-w-0 flex-1">{children}</span>;
   const chevron = <Icon className="size-4 flex-none text-neutral-500" path="M9 6l6 6-6 6" />;
@@ -36,7 +39,7 @@ export function ListRow({
           type="button"
           aria-pressed={selected}
           onClick={onClick}
-          className={`${interactive} ${selected ? "bg-neutral-50" : ""}`}
+          className={`${interactive} ${selected ? "bg-neutral-50" : ""} ${below ? "rounded-b-none!" : ""}`}
         >
           {content}
           <span
@@ -60,6 +63,7 @@ export function ListRow({
       ) : (
         <div className={row}>{content}</div>
       )}
+      {below}
     </li>
   );
 }

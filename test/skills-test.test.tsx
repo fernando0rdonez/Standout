@@ -33,7 +33,7 @@ describe("SkillsTest", () => {
     expect(fetch).not.toHaveBeenCalled();
 
     click(/start the skills test/i);
-    await screen.findByText("Question 1/8");
+    await screen.findByText("Question 1 of 8");
     expect(screen.queryByText("Explanation 0.")).toBeNull();
 
     click(/wrong one/i);
@@ -52,12 +52,12 @@ describe("SkillsTest", () => {
       expect(screen.getByText("Right!")).toBeTruthy();
       click(/next question|see your score/i);
     }
-    expect(screen.getByText("Score: 7/8")).toBeTruthy();
+    expect(screen.getByText("Score:").parentElement?.textContent).toBe("Score: 7/8");
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Topic 0"]);
 
     click(/retake with new questions/i);
     await screen.findByText("Second question 0?");
-    expect(screen.getByText("Question 1/8")).toBeTruthy();
+    expect(screen.getByText("Question 1 of 8")).toBeTruthy();
   });
 
   it("shows the server's error, such as a 429, and retries", async () => {
@@ -71,6 +71,6 @@ describe("SkillsTest", () => {
     click(/start the skills test/i);
     expect((await screen.findByRole("alert")).textContent).toBe("Too many requests.");
     click(/try again/i);
-    await screen.findByText("Question 1/8");
+    await screen.findByText("Question 1 of 8");
   });
 });
