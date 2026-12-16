@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useState } from "react";
 
-export function Score({ value }: { value: number }) {
+export function Score({ value, className = "text-8xl" }: { value: number; className?: string }) {
   // null: not counting, so the final value shows (server, jsdom, reduced motion).
   const [count, setCount] = useState<number | null>(null);
 
@@ -24,7 +24,7 @@ export function Score({ value }: { value: number }) {
   }, [value]);
 
   return (
-    <p className="text-8xl font-medium tracking-tighter tabular-nums">
+    <p className={`font-medium tracking-tighter tabular-nums ${className}`}>
       {count === null ? (
         value
       ) : (
