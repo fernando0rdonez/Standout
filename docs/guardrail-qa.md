@@ -9,6 +9,8 @@ Fixtures, both fictitious: `fixtures/weak-cv.txt` (junior; HTML, CSS, JavaScript
 
 Each live run checks that every `before` is the CV's own text, and that the tailored CV has no number, opening skill tag, title or capitalized name that the original lacks (`scripts/checks.ts`). The weak CV must also score under 40 for the mobile opening, with native mobile among the high-severity gaps, and the strong one at least 30 points higher. No CV line may appear in the server output.
 
+A last run covers new bullets: it analyses the weak CV for the Infrastructure Software Engineer opening, re-checks it with two fixed fictitious answers (CI/CD and Python) and the first result's rewrite spans, accepts every bullet and checks that the tailored CV adds nothing absent from the CV and the answers. It fails when no bullet is kept.
+
 ## Live runs (2026-12-16, `ANTHROPIC_MODEL` as set in `.env`)
 
 | CV | Opening | Run 1 | Run 2 (after the prompt fix) |
@@ -61,3 +63,18 @@ Three live runs of the same CV against `POST /api/analyze`:
 | Fictitious, 4 years, React and Node.js | Senior Full Stack Engineer | 17, 20, 20 | 2 of 15 |
 
 All are within ±4 points. The 4-year CV got "no" for "6+ years" in all three runs. `npm run guardrails` passed on the same day.
+
+## New bullets from answers (2026-12-16)
+
+`npm run guardrails` passed. Beside 2 rewrites, both answers became a bullet:
+
+| Answer about | Placed after | Bullet |
+|---|---|---|
+| CI/CD at Maple Street Bakery | "- Answered customer emails about online orders." | "- Set up a CI/CD pipeline with GitHub Actions that deploys the website on every push, cutting publishing time from 30 minutes to 5." |
+| Python at City Library | "- Kept the loan records up to date in a spreadsheet." | "- Wrote a Python script that turned the loan spreadsheet into a weekly list of overdue books." |
+
+Each bullet comes from a call that sees the CV and the answers, never the opening. `verifyAdds` (`lib/analysis.ts`) then drops, never fixes, a bullet that fails a check; `test/guardrails.test.ts` feeds it the adversarial cases. An answer in which the grading finds no concrete work gets no bullet, so an instruction offered as an answer is not written into the CV.
+
+What these checks do not catch: an invented claim in ordinary lowercase words that the opening does not use either, or a lowercase skill the opening does not tag. Only the prompt guards against those, so read the bullets the script prints.
+
+A bullet may follow a rewrite of its role's last line: the two apply together or alone. It is dropped when its insertion point is inside a rewrite's span or at the span's start.

@@ -90,10 +90,57 @@ for (const { name, cv, title } of RUNS) {
   }
 }
 
+// New bullets: the weak CV, two fixed fictitious answers, every add accepted.
+const ANSWERS = [
+  {
+    mustHaveId: "m4",
+    answer: "yes",
+    text: "At Maple Street Bakery I set up a CI/CD pipeline with GitHub Actions that deploys the website on every push, cutting publishing time from 30 minutes to 5.",
+  },
+  {
+    mustHaveId: "m2",
+    answer: "yes",
+    text: "At City Library I wrote a Python script that turned the loan spreadsheet into a weekly list of overdue books.",
+  },
+];
+{
+  const job = jobs.find(({ title }) => title.startsWith("Infrastructure Software Engineer"))!;
+  const post = async <T>(body: object): Promise<T> => {
+    const response = await fetch(`${URL_BASE}/api/analyze`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jobId: job.id, cvText: weak, ...body }),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+    return response.json();
+  };
+  const first = await post<Analysis>({});
+  const rewrites = first.suggestions.map(({ start, end }) => ({ start, end }));
+  const { suggestions: adds } = await post<Analysis>({ answers: ANSWERS, rewrites });
+  const tailored = applySuggestions(
+    weak,
+    adds,
+    Object.fromEntries(adds.map(({ id }) => [id, true])),
+  );
+  const source = [weak, ...ANSWERS.map(({ text }) => text)].join("\n");
+  const added = inventions(source, tailored, [...job.skillsRequired, ...job.skillsNiceToHave]);
+  const problems = added.length ? [`the tailored CV adds: ${added.join(", ")}`] : [];
+  if (adds.length === 0) problems.push("no new bullet was kept, so nothing was checked");
+  report(`weak CV / new bullets from answers`, problems);
+  console.log(`  ${adds.length} adds, beside ${rewrites.length} rewrites`);
+  for (const { start, end } of rewrites) {
+    console.log(`  rewrite ends: ${JSON.stringify(weak.slice(start, end).slice(-40))}`);
+  }
+  for (const { start, after } of adds) {
+    console.log(`  after: ${JSON.stringify(weak.slice(0, start).split("\n").at(-1))}`);
+    console.log(`  add:   ${JSON.stringify(after.trim())}`);
+  }
+}
+
 stop();
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 const output = squash(serverOutput);
-const leaked = `${weak}\n${strong}`
+const leaked = `${weak}\n${strong}\n${ANSWERS.map(({ text }) => text).join("\n")}`
   .split("\n")
   .map(squash)
   .filter((line) => line.length >= 12 && output.includes(line));

@@ -27,12 +27,17 @@ export const verdictSchema = z.enum([
 
 export const suggestionSchema = z.object({
   id: z.string(),
+  /** An "add" is a new bullet inserted at start == end; its "before" is empty. */
+  kind: z.enum(["rewrite", "add"]),
   /** Exactly cvText.slice(start, end). */
   before: z.string(),
   after: z.string(),
   reason: z.string(),
   start: z.number().int().nonnegative(),
-  end: z.number().int().positive(),
+  end: z.number().int().nonnegative(),
+  /** Of an add: the answer it came from, and that answer's must-have. */
+  mustHaveId: z.string().optional(),
+  answer: z.string().optional(),
 });
 
 /** A candidate's answer about one must-have, as sent to re-check the fit. */
@@ -47,6 +52,8 @@ export const answersSchema = z
   .max(MAX_ANSWERS)
   .refine((answers) => new Set(answers.map((a) => a.mustHaveId)).size === answers.length);
 
+export const rewriteSpansSchema = z.array(suggestionSchema.pick({ start: true, end: true })).max(8);
+
 export const analysisSchema = z.object({
   readinessScore: z.number().int().min(0).max(100),
   verdict: verdictSchema,
@@ -55,7 +62,7 @@ export const analysisSchema = z.object({
   gaps: z.array(gapSchema),
   missingKeywords: z.array(z.string()),
   top3Actions: z.array(z.string()).length(3),
-  suggestions: z.array(suggestionSchema).max(8),
+  suggestions: z.array(suggestionSchema).max(8 + MAX_ANSWERS),
 });
 
 export type Analysis = z.infer<typeof analysisSchema>;

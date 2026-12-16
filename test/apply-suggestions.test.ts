@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import sample from "@/fixtures/analysis.sample.json";
+import type { Suggestion } from "@/lib/analysis-schema";
 import { applySuggestions } from "@/lib/apply-suggestions";
 
 const cv = "alpha beta gamma delta";
 const suggestion = (id: string, before: string, after: string) => {
   const start = cv.indexOf(before);
-  return { id, before, after, reason: "why", start, end: start + before.length };
+  return { id, kind: "rewrite" as const, before, after, reason: "why", start, end: start + before.length };
 };
 // Out of order, and each "after" changes the length.
 const suggestions = [
@@ -30,6 +31,19 @@ describe("applySuggestions", () => {
     );
   });
 
+  it("inserts adds at their point, in their order, beside replacements", () => {
+    const add = (id: string, after: string, at: number) => ({
+      ...suggestion(id, "", after),
+      kind: "add" as const,
+      start: at,
+      end: at,
+    });
+    const adds = [add("a1", " one", 10), add("a2", " two", 10)];
+    expect(applySuggestions(cv, [...suggestions, ...adds], { a1: true, a2: true, s2: true })).toBe(
+      "the first letter beta one two gamma delta",
+    );
+  });
+
   it("changes nothing for rejected suggestions", () => {
     expect(applySuggestions(cv, suggestions, { s1: false, s2: true, s3: false })).toBe(
       "the first letter beta gamma delta",
@@ -47,6 +61,6 @@ describe("applySuggestions on the sample CV", () => {
       (text, { before, after }) => text.replace(before, () => after),
       sampleCv,
     );
-    expect(applySuggestions(sampleCv, sample.suggestions, all)).toBe(expected);
+    expect(applySuggestions(sampleCv, sample.suggestions as Suggestion[], all)).toBe(expected);
   });
 });

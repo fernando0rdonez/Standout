@@ -42,6 +42,11 @@ export function ResumeCheck() {
   }
 
   const { suggestions } = data;
+  // A removed bullet takes its decision with it, so that it does not come back accepted.
+  const stale = Object.keys(decisions).filter((id) => !suggestions.some((s) => s.id === id));
+  if (stale.length > 0) {
+    setDecisions(Object.fromEntries(Object.entries(decisions).filter(([id]) => !stale.includes(id))));
+  }
   if (suggestions.length === 0) {
     return section(<p className="text-sm">Your CV already reads well for this opening.</p>);
   }
@@ -65,19 +70,31 @@ export function ResumeCheck() {
         Accepted {accepted} / {suggestions.length}
       </p>
       <ul className="space-y-4">
-        {suggestions.map(({ id, before, after, reason }) => (
+        {suggestions.map(({ id, kind, before, after, reason, answer }) => (
           <li key={id} className="space-y-3 rounded-md border border-neutral-200 p-4">
-            <div className="grid gap-3 text-sm sm:grid-cols-2">
-              <div>
-                <h3 className="font-medium text-neutral-500">Before</h3>
-                <p className="whitespace-pre-wrap">{before}</p>
+            {kind === "add" ? (
+              <div className="space-y-2 text-sm">
+                <h3 className="font-medium text-neutral-500">New, from your answer</h3>
+                <p className="whitespace-pre-wrap">{after.trim()}</p>
+                <p className="whitespace-pre-wrap break-words text-neutral-500">
+                  Your answer: {answer}
+                </p>
               </div>
-              <div>
-                <h3 className="font-medium text-neutral-500">After</h3>
-                <p className="whitespace-pre-wrap">{after}</p>
+            ) : (
+              <>
+              <div className="grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <h3 className="font-medium text-neutral-500">Before</h3>
+                  <p className="whitespace-pre-wrap">{before}</p>
+                </div>
+                <div>
+                  <h3 className="font-medium text-neutral-500">After</h3>
+                  <p className="whitespace-pre-wrap">{after}</p>
+                </div>
               </div>
-            </div>
-            <p className="text-sm text-neutral-500">{reason}</p>
+              <p className="text-sm text-neutral-500">{reason}</p>
+              </>
+            )}
             <div className="flex gap-2">
               {[true, false].map((accept) => (
                 <button
