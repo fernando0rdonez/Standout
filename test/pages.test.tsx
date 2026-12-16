@@ -62,10 +62,11 @@ describe("pages", () => {
     const html = await home();
     for (const text of [
       "Don&#x27;t let your referral get overlooked",
-      "Pick an opening",
+      "Pick a real opening",
       "Add your CV",
-      "Get your report and practice test",
+      "Improve and prove it",
       "Check my CV",
+      "Mock interview — coming soon",
     ]) {
       expect(html).toContain(text);
     }
