@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useAnalysis } from "@/components/analysis";
+import { useAnalysis, type Recheck } from "@/components/analysis";
 import { useCandidateSession } from "@/components/candidate-session";
 import type { Analysis, Answer } from "@/lib/analysis-schema";
 import { ANSWER_MAX_CHARS, MAX_ANSWERS } from "@/lib/limits";
@@ -24,11 +24,21 @@ function openGaps({ mustHaves, gaps }: Analysis): Analysis["mustHaves"] {
 }
 
 export function CloseGaps() {
-  const { status, data, merge } = useAnalysis();
-  return status === "success" ? <Questions data={data} merge={merge} /> : null;
+  const { status, data, merge, dropAdds } = useAnalysis();
+  return status === "success" ? (
+    <Questions data={data} merge={merge} dropAdds={dropAdds} />
+  ) : null;
 }
 
-function Questions({ data, merge }: { data: Analysis; merge: (g: Analysis["mustHaves"]) => void }) {
+function Questions({
+  data,
+  merge,
+  dropAdds,
+}: {
+  data: Analysis;
+  merge: (recheck: Recheck, answers: Answer[]) => void;
+  dropAdds: () => void;
+}) {
   const { jobId, cvText } = useCandidateSession();
   // The first result: it fixes the questions, and is what a re-check is compared with.
   const [first] = useState(data);
@@ -54,17 +64,27 @@ function Questions({ data, merge }: { data: Analysis; merge: (g: Analysis["mustH
 
   const recheck = async () => {
     setError(null);
-    if (given.every((a) => a.answer === "no")) return setOutcome("all-no");
+    if (given.every((a) => a.answer === "no")) {
+      dropAdds();
+      return setOutcome("all-no");
+    }
     setOutcome("checking");
     try {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ jobId, cvText, answers: given }),
+        body: JSON.stringify({
+          jobId,
+          cvText,
+          answers: given,
+          rewrites: data.suggestions
+            .filter(({ kind }) => kind === "rewrite")
+            .map(({ start, end }) => ({ start, end })),
+        }),
       });
       const body = await response.json();
       if (response.ok) {
-        merge(body.mustHaves);
+        merge(body, given);
         return setOutcome("checked");
       }
       setError(body.error);

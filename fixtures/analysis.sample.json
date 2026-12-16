@@ -87,6 +87,7 @@
   "suggestions": [
     {
       "id": "s1",
+      "kind": "rewrite",
       "before": "Backend developer with 5 years of experience building web services for logistics products.",
       "after": "Backend developer with 5 years of experience building web services and APIs for logistics products.",
       "reason": "Names APIs in the first line, where a reader looks first.",
@@ -95,6 +96,7 @@
     },
     {
       "id": "s2",
+      "kind": "rewrite",
       "before": "Built REST APIs in Python and FastAPI used by the\n  dispatch   and billing teams.",
       "after": "Built Python REST APIs with FastAPI that the dispatch and billing teams use.",
       "reason": "Leads with Python, the opening's main skill.",
@@ -103,6 +105,7 @@
     },
     {
       "id": "s3",
+      "kind": "rewrite",
       "before": "Designed PostgreSQL schemas and tuned slow queries, cutting report time by 40%.",
       "after": "Cut report time by 40% by tuning slow queries and designing PostgreSQL schemas.",
       "reason": "Opens with the measured result.",
@@ -111,6 +114,7 @@
     },
     {
       "id": "s4",
+      "kind": "rewrite",
       "before": "Mentored two junior developers and reviewed pull requests.",
       "after": "Reviewed pull requests and mentored two junior developers.",
       "reason": "Puts code review, a daily part of technical leadership, first.",

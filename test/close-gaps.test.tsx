@@ -36,8 +36,25 @@ const first: Analysis = {
   gaps: [gap("half", "high"), gap("low", "low"), gap("high", "high"), gap("medium", "medium")],
   missingKeywords: [],
   top3Actions: ["a", "b", "c"],
-  suggestions: [{ id: "s1", before: cv, after: "Developed tools.", reason: "r", start: 0, end: cv.length }],
+  suggestions: [{ id: "s1", kind: "rewrite", before: cv, after: "Developed tools.", reason: "r", start: 0, end: cv.length }],
 };
+
+const recheckReply = (...mustHaves: Analysis["mustHaves"]) =>
+  Response.json({ mustHaves, suggestions: [] });
+
+const add = (answer: string, bullet: string): Analysis["suggestions"][number] => ({
+  id: `add:high:${bullet}`,
+  kind: "add",
+  before: "",
+  after: `\n- ${bullet}`,
+  reason: "",
+  start: cv.length,
+  end: cv.length,
+  mustHaveId: "high",
+  answer,
+});
+const addReply = (...suggestions: Analysis["suggestions"]) =>
+  Response.json({ mustHaves: [mustHave("high", "yes")], suggestions });
 
 const setup = async (data = first, ...replies: Response[]) => {
   const fetch = vi.fn().mockResolvedValueOnce(Response.json(data));
@@ -115,7 +132,7 @@ describe("CloseGaps", () => {
   it("shows the score change and keeps the rewrites and decisions", async () => {
     const fetch = await setup(
       first,
-      Response.json({ mustHaves: [mustHave("high", "yes"), mustHave("medium", "partial")] }),
+      recheckReply(mustHave("high", "yes"), mustHave("medium", "partial")),
     );
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     choose("Yes", 0);
@@ -135,6 +152,7 @@ describe("CloseGaps", () => {
         { mustHaveId: "medium", answer: "no" },
         { mustHaveId: "low", answer: "no" },
       ],
+      rewrites: [{ start: 0, end: cv.length }],
     });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(screen.getByText("Accepted 1 / 1")).toBeTruthy();
@@ -144,7 +162,7 @@ describe("CloseGaps", () => {
   it("drops the gaps a re-check has met, and no others", async () => {
     await setup(
       { ...first, gaps: [...first.gaps, gap("done", "low")] },
-      Response.json({ mustHaves: [mustHave("high", "yes"), mustHave("medium", "partial")] }),
+      recheckReply(mustHave("high", "yes"), mustHave("medium", "partial")),
     );
     expect(screen.getByText("Gap high")).toBeTruthy();
     choose("Yes", 0);
@@ -156,6 +174,107 @@ describe("CloseGaps", () => {
 
     for (const id of ["high", "done"]) expect(screen.queryByText(`Gap ${id}`)).toBeNull();
     for (const id of ["half", "medium", "low"]) expect(screen.getByText(`Gap ${id}`)).toBeTruthy();
+  });
+
+  it("shows a new bullet beside the rewrites, to accept or reject", async () => {
+    await setup(
+      first,
+      addReply(add("Ran CI.", "Ran CI.")),
+      // The same answer reworded by the model: the bullet already decided stays.
+      addReply(add("Ran CI.", "Ran the CI.")),
+      addReply(add("Ran CD.", "Ran CD.")),
+    );
+    const tailored = () => document.getElementById("tailored-cv")!.textContent;
+    const press = (name: string, i: number) =>
+      fireEvent.click(screen.getAllByRole("button", { name })[i]);
+    const recheck = async (text: string) => {
+      type(text);
+      fireEvent.click(submit());
+      await screen.findByRole("button", { name: "Re-check my fit" });
+    };
+
+    press("Accept", 0);
+    choose("Yes", 0);
+    choose("No", 1);
+    choose("No", 2);
+    await recheck("Ran CI.");
+    await screen.findByText("New, from your answer");
+    expect(screen.getByText("Your answer: Ran CI.")).toBeTruthy();
+    expect(screen.getByText("Accepted 1 / 2")).toBeTruthy();
+    expect(tailored()).toBe("Developed tools.");
+
+    press("Accept", 1);
+    expect(tailored()).toBe("Developed tools.\n- Ran CI.");
+    press("Reject", 1);
+    expect(tailored()).toBe("Developed tools.");
+    press("Accept", 1);
+
+    await recheck("Ran CI.");
+    await screen.findByText("25 → ", { exact: false });
+    expect(tailored()).toBe("Developed tools.\n- Ran CI.");
+
+    await recheck("Ran CD.");
+    await screen.findByText("Your answer: Ran CD.");
+    expect(screen.queryByText("Your answer: Ran CI.")).toBeNull();
+    expect(screen.getByText("Accepted 1 / 2")).toBeTruthy();
+    expect(tailored()).toBe("Developed tools.");
+  });
+
+  it("removes a bullet and its decision once its answer is no longer Yes", async () => {
+    const fetch = await setup(
+      first,
+      addReply(add("Ran CI.", "Ran CI.")),
+      recheckReply(mustHave("medium", "partial")),
+      addReply(add("Ran CI.", "Ran CI.")),
+      addReply(add("Ran CI.", "Ran CI.")),
+    );
+    const tailored = () => document.getElementById("tailored-cv")!.textContent;
+    const card = () => screen.queryByText("New, from your answer");
+    const recheck = async () => {
+      fireEvent.click(submit());
+      await screen.findByRole("button", { name: "Re-check my fit" });
+    };
+    const yes = async () => {
+      choose("Yes", 0);
+      type("Ran CI.");
+      await recheck();
+      await screen.findByText("New, from your answer");
+    };
+    const acceptAdd = () => fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[1]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    choose("No", 1);
+    choose("No", 2);
+    await yes();
+    acceptAdd();
+    expect(tailored()).toBe("Developed tools.\n- Ran CI.");
+
+    // Another answer is still Yes, so a request is made.
+    choose("No", 0);
+    choose("Yes", 1);
+    type("Ran a test suite.");
+    await recheck();
+    await screen.findByText("25 → ", { exact: false });
+    expect(card()).toBeNull();
+    expect(tailored()).toBe("Developed tools.");
+
+    choose("No", 1);
+    await yes();
+    expect(screen.getByText("Accepted 1 / 2")).toBeTruthy();
+    acceptAdd();
+
+    // Every answer is No: no request.
+    choose("No", 0);
+    fetch.mockClear();
+    await recheck();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(card()).toBeNull();
+    expect(screen.getByText("Accepted 1 / 1")).toBeTruthy();
+    expect(tailored()).toBe("Developed tools.");
+
+    await yes();
+    expect(screen.getByText("Accepted 1 / 2")).toBeTruthy();
+    expect(tailored()).toBe("Developed tools.");
   });
 
   it("shows the error of a failed re-check and keeps the score", async () => {
