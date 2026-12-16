@@ -18,6 +18,9 @@ export function ResumeCheck() {
   const section = (content: React.ReactNode) => (
     <section className="space-y-4 rounded-lg border border-neutral-300 bg-white p-6">
       <h2 className="text-lg font-semibold">Resume check</h2>
+      <p className="text-sm">
+        Rewrites improve how your CV reads. To raise your score, close your gaps.
+      </p>
       {content}
     </section>
   );

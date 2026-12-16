@@ -1,5 +1,6 @@
 // Shared by client and server: the response of POST /api/analyze.
 import { z } from "zod";
+import { ANSWER_MAX_CHARS, MAX_ANSWERS } from "@/lib/limits";
 
 export const mustHaveSchema = z.object({
   id: z.string(),
@@ -34,6 +35,18 @@ export const suggestionSchema = z.object({
   end: z.number().int().positive(),
 });
 
+/** A candidate's answer about one must-have, as sent to re-check the fit. */
+export const answerSchema = z.object({
+  mustHaveId: z.string(),
+  answer: z.enum(["yes", "no"]),
+  text: z.string().max(ANSWER_MAX_CHARS).optional(),
+});
+
+export const answersSchema = z
+  .array(answerSchema)
+  .max(MAX_ANSWERS)
+  .refine((answers) => new Set(answers.map((a) => a.mustHaveId)).size === answers.length);
+
 export const analysisSchema = z.object({
   readinessScore: z.number().int().min(0).max(100),
   verdict: verdictSchema,
@@ -47,4 +60,5 @@ export const analysisSchema = z.object({
 
 export type Analysis = z.infer<typeof analysisSchema>;
 export type Verdict = z.infer<typeof verdictSchema>;
+export type Answer = z.infer<typeof answerSchema>;
 export type Suggestion = z.infer<typeof suggestionSchema>;

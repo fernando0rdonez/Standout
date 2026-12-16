@@ -5,7 +5,10 @@ import { useAnalysis } from "@/components/analysis";
 const SEVERITIES = ["high", "medium", "low"] as const;
 
 export function ReadinessReport() {
-  const { status, data, error, retry } = useAnalysis();
+  const { status, data, error, retry, rechecked } = useAnalysis();
+  // After a re-check, a must-have that is now met is no longer a gap.
+  const met = new Set(rechecked ? data?.mustHaves.filter((m) => m.met === "yes").map((m) => m.id) : []);
+  const gaps = data?.gaps.filter(({ mustHaveId }) => !mustHaveId || !met.has(mustHaveId)) ?? [];
 
   return (
     <section className="space-y-6 wrap-break-word rounded-lg border border-neutral-200 bg-white p-6 print:border-0 print:p-0">
@@ -54,12 +57,12 @@ export function ReadinessReport() {
 
           <div className="space-y-2">
             <h3 className="break-after-avoid font-semibold">Gaps</h3>
-            {data.gaps.length === 0 ? (
+            {gaps.length === 0 ? (
               <p className="text-sm text-green-700">No gaps found for this opening. Nice work.</p>
             ) : (
               <ul className="space-y-2">
                 {SEVERITIES.flatMap((severity) =>
-                  data.gaps.filter((gap) => gap.severity === severity),
+                  gaps.filter((gap) => gap.severity === severity),
                 ).map((gap, index) => (
                   <li key={index} className="break-inside-avoid">
                     <span className="mr-2 rounded border border-neutral-300 px-1.5 text-xs font-medium uppercase">
