@@ -1,5 +1,6 @@
 import { CvIntake } from "@/components/CvIntake";
 import { OpeningPicker } from "@/components/OpeningPicker";
+import { PrivacyNotice } from "@/components/PrivacyNotice";
 
 export default async function CheckPage({ searchParams }: PageProps<"/check">) {
   const { notice } = await searchParams;
@@ -13,6 +14,7 @@ export default async function CheckPage({ searchParams }: PageProps<"/check">) {
       )}
       <OpeningPicker />
       <CvIntake />
+      <PrivacyNotice />
     </>
   );
 }
