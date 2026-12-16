@@ -1,0 +1,23 @@
+Alex Moreno - Senior Mobile Engineer
+
+Summary
+Software engineer with 8 years of experience, 7 of them in native iOS and Android development. Fluent professional English, working full days in US Eastern time.
+
+Experience
+Bluepine Health - Senior Mobile Engineer (2021 - 2026)
+- Delivered features end to end in Swift and Kotlin across three apps in a modular, multi-app architecture.
+- Built iOS screens in programmatic UIKit and maintained older storyboards; built Android screens in Jetpack Compose.
+- Designed GraphQL schemas and queries that connect the apps to .NET backend services, and fixed issues in C# resolvers.
+- Wrote unit and UI tests with XCTest, Swift Testing and JUnit before every handoff.
+- Used Claude Code every day to generate automated tests and review changes.
+- Took part in the on-call rotation with PagerDuty and handled HIPAA-regulated data for benefits accounts.
+- Mentored mid-level engineers through pairing and code review.
+
+Cobalt Apps - Mobile Developer (2019 - 2021)
+- Built native iOS and Android apps and set up CI/CD pipelines with trunk-based development.
+
+Skills
+Swift, Kotlin, UIKit, Storyboards, Jetpack Compose, GraphQL, .NET, C#, XCTest, Swift Testing, JUnit, CI/CD, PagerDuty, Claude Code
+
+Education
+B.Sc. in Software Engineering, 2018

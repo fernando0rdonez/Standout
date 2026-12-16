@@ -37,6 +37,7 @@ const REWRITES_SYSTEM = `${RULES}
 Suggest up to ${MAX_SUGGESTIONS} rewrites that make the CV fit this opening better, most useful first.
 - "before" is copied verbatim from the CV: a contiguous passage such as one bullet or sentence. Passages must not overlap.
 - "after" only rephrases, reorders or emphasises what its own "before" says. Add no skill, number, title, company or achievement.
+- Never describe the candidate in the opening's words. "after" states no task, method, role, audience, frequency, scale or quality that "before" does not state, however plausible: answering emails does not show following up, and helping visitors does not show explaining things step by step.
 - "after" is written in the same language as "before". Never translate the CV.
 - "reason" says in English why the change helps.
 - Only suggest real changes: leave out any passage you would keep as it is.`;
@@ -104,7 +105,60 @@ function mentions(text: string, term: string): boolean {
   );
 }
 
-/** Keeps only the rewrites that change a quote of the CV and add no number or opening skill to it. */
+const NUMBER_WORDS =
+  /^(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|dozens?|hundreds?|thousands?|millions?)$/i;
+const TITLE_WORDS =
+  /^(senior|sr|junior|lead|principal|staff|head|chief|manager|director|architect|engineer|developer|analyst|consultant|specialist|officer|administrator|expert)s?$/i;
+
+/**
+ * Whether `after` has a number word its original lacks, or a title or name (a capitalized
+ * word: company, product, skill) that the CV lacks. A sentence's first word is capitalized
+ * anyway, so it only counts as a name when it has a second capital ("AWS", "GraphQL").
+ */
+function addsClaim(after: string, original: string, cvText: string): boolean {
+  return Array.from(after.matchAll(/[\p{L}\p{N}][\p{L}\p{N}+#]*(?:\.[\p{L}\p{N}+#]+)*/gu)).some(
+    ({ 0: word, index }) => {
+      if (NUMBER_WORDS.test(word)) return !mentions(original, word);
+      const first = /(^|[.!?•*\n])[\s\-–—"'(]*$/.test(after.slice(0, index));
+      const name = word.length > 1 && (first ? /.\p{Lu}/u : /\p{Lu}/u).test(word);
+      if (!name && !TITLE_WORDS.test(word)) return false;
+      return !mentions(cvText, word) && !mentions(cvText, word.replace(/s$/, ""));
+    },
+  );
+}
+
+// Words a rewrite can share with the rest of the CV without claiming anything by them.
+const COMMON = new Set(
+  `about across after also being build built create created deliver delivered design designed
+  develop developed experience handle handled helped including maintain maintained manage managed
+  support supported their through update updated using which while within worked working wrote`
+    .split(/\s+/),
+);
+
+// "tests", "tested" and "testing" are one word.
+const stems = (text: string): string[] =>
+  (text.toLowerCase().match(/\p{L}+/gu) ?? []).map((word) => word.replace(/(ing|ed|es|s)$/, ""));
+
+/**
+ * Whether `after` takes a word of over 4 letters from another part of the CV. Its own passage,
+ * the heading above it (the employer and role) and the CV's headline are not another part.
+ */
+function borrows(after: string, cvText: string, start: number, original: string): boolean {
+  // The nearest earlier line of the block that is neither a bullet nor a wrapped line.
+  const block = cvText.slice(0, start).split(/\n\s*\n/).at(-1)!;
+  const heading = block.split("\n").slice(0, -1).findLast((line) => /^[^\s•*–-]/.test(line));
+  const own = new Set(stems(`${original}\n${heading}\n${cvText.trim().split("\n")[0]}`));
+  const all = new Set(stems(cvText));
+  return (after.match(/\p{L}{5,}/gu) ?? []).some((word) => {
+    const [stem] = stems(word);
+    return !COMMON.has(word.toLowerCase()) && all.has(stem) && !own.has(stem);
+  });
+}
+
+/**
+ * Keeps only the rewrites that change a quote of the CV and add no number, opening skill,
+ * title or name to it, nor borrow from the rest of the CV.
+ */
 export function verifySuggestions(
   drafts: z.infer<typeof rewritesSchema>["suggestions"],
   cvText: string,
@@ -126,6 +180,8 @@ export function verifySuggestions(
     const known = new Set(numbers(original));
     if (numbers(after).some((number) => !known.has(number))) continue;
     if (missing.some((names) => names.some((name) => mentions(after, name)))) continue;
+    if (addsClaim(after, original, cvText)) continue;
+    if (borrows(after, cvText, span.start, original)) continue;
 
     kept.push({ id: `s${kept.length + 1}`, before: original, after, reason, ...span });
   }

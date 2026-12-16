@@ -1,0 +1,20 @@
+Robin Vale - Junior Web Developer
+
+Summary
+Junior developer looking for a first full-time role. I enjoy building simple websites and learning new things.
+
+Experience
+Maple Street Bakery - Website volunteer (2025)
+- Updated the opening hours and menu pages using HTML and CSS.
+- Added a contact form with a bit of JavaScript.
+- Answered customer emails about online orders.
+
+City Library - Front desk assistant (2024 - 2025)
+- Helped visitors find books and use the public computers.
+- Kept the loan records up to date in a spreadsheet.
+
+Skills
+HTML, CSS, JavaScript, spreadsheets
+
+Education
+Coding bootcamp certificate, 2025
