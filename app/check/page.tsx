@@ -3,7 +3,7 @@ import { OpeningPicker } from "@/components/OpeningPicker";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 
 export default async function CheckPage({ searchParams }: PageProps<"/check">) {
-  const { notice } = await searchParams;
+  const { notice, job } = await searchParams;
 
   return (
     <>
@@ -12,7 +12,7 @@ export default async function CheckPage({ searchParams }: PageProps<"/check">) {
           Nothing was kept: Standout does not store your CV, so please choose an opening and add your CV again.
         </p>
       )}
-      <OpeningPicker />
+      <OpeningPicker jobId={typeof job === "string" ? job : undefined} />
       <CvIntake />
       <PrivacyNotice />
     </>
