@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { CandidateSessionProvider } from "@/components/candidate-session";
 import "./globals.css";
+
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
   title: "Standout",
@@ -11,18 +14,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-neutral-50 text-neutral-900 antialiased">
-        <header className="border-b border-neutral-200 bg-white">
-          <div className="mx-auto max-w-3xl px-4 py-4">
-            <Link href="/" className="text-lg font-semibold">
-              Standout
-            </Link>
-          </div>
-        </header>
-        <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-          <CandidateSessionProvider>{children}</CandidateSessionProvider>
-        </main>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable}`}>
+      <body className="min-h-screen bg-white font-sans text-neutral-950 antialiased">
+        <CandidateSessionProvider>{children}</CandidateSessionProvider>
       </body>
     </html>
   );
