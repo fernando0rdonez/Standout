@@ -36,12 +36,15 @@ export async function generateJson<T>({
   system,
   prompt,
   schema,
+  prefer,
 }: {
   /** Route path, used only in error logs. */
   route: string;
   system: string;
   prompt: string;
   schema: z.ZodType<T>;
+  /** Soft check: a valid reply failing it uses up the retry, but is never turned into an error. */
+  prefer?: (value: T) => boolean;
 }): Promise<T> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) fail(route, "not_configured");
@@ -50,7 +53,9 @@ export async function generateJson<T>({
   const client = new Anthropic({ apiKey, logLevel: "off" });
   const format = zodOutputFormat(schema);
 
-  // One retry, for invalid output only: the SDK already retries transient API errors.
+  let fallback: { value: T } | undefined;
+
+  // One retry, for invalid or unpreferred output only: the SDK already retries transient API errors.
   for (let attempt = 0; attempt < 2; attempt++) {
     let response: Anthropic.Message;
     try {
@@ -62,17 +67,24 @@ export async function generateJson<T>({
         output_config: { format },
       });
     } catch {
+      if (fallback) break;
       fail(route, "api");
     }
-    if (response.stop_reason === "refusal") fail(route, "refusal");
+    if (response.stop_reason === "refusal") {
+      if (fallback) break;
+      fail(route, "refusal");
+    }
 
     const text = response.content.map((block) => (block.type === "text" ? block.text : "")).join("");
     try {
-      return format.parse(text);
+      const value = format.parse(text);
+      if (!prefer || prefer(value)) return value;
+      fallback = { value };
     } catch {
       // Invalid output. The parse error quotes the response, so it is dropped.
     }
   }
+  if (fallback) return fallback.value;
   fail(route, "invalid_output");
 }
 
