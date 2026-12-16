@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+/* Where there is a tailored CV, printing shows it alone: hide all but it and its ancestors. */
+@media print {
+  body:has(#tailored-cv) :not(:has(#tailored-cv), #tailored-cv) {
+    display: none;
+  }
+
+  body:has(#tailored-cv),
+  body :has(#tailored-cv) {
+    display: block;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: white;
+  }
+}
